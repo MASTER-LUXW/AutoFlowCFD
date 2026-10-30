@@ -175,4 +175,4 @@ class TestSourceLevelGuard:
         # 2026-09-25 起 CFL 策略在 `FRSolver.__init__` 的装配阶段里建立
         src = inspect.getsource(_SolverSetupMixin._setup_turbulence_time_and_runtime)
         assert "fixed_cfl_number" in src and "describe_cfl_policy(" in src
-        assert "fixed CFL = 0.037" in describe_cfl_policy(None, 0.037)
+        assert "固定 CFL = 0.037" in describe_cfl_policy(None, 0.037)

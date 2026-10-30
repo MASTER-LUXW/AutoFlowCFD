@@ -26,7 +26,7 @@ def apply_turbulence_corrections(solver) -> None:
         delta = les_filter_width(solver._get_cell_volumes(), np.arange(n_cells) < int(solver.mesh.n_prism_cells),
                                  order_from_n_sps(n_sps))
         nu_t = solver.sgs_model.compute_eddy_viscosity(grad_u, delta)
-        logger.debug(f"SGS eddy viscosity computed: mean={nu_t.mean():.6e}, max={nu_t.max():.6e}")
+        logger.debug(f"亚格子涡粘已算出：均值 {nu_t.mean():.6e}，最大 {nu_t.max():.6e}")
 
 
 def get_turbulent_viscosity_field(solver) -> Optional[np.ndarray]:

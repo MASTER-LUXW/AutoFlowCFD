@@ -60,7 +60,7 @@ def build_seam_taper_scale(
     in_core[core_node_idx] = True
     seam_nodes = np.flatnonzero(in_extrude & in_core)
 
-    logger.info(f"Seam nodes (shared between extruded and core-only faces): {len(seam_nodes)}")
+    logger.info(f"接缝节点（挤出面与核心区面共用）：{len(seam_nodes)}")
     if len(seam_nodes) == 0:
         return scale
 
@@ -100,8 +100,8 @@ def build_seam_taper_scale(
 
     scale = linear
     logger.info(
-        f"BL taper applied over {taper_rings} connectivity rings from the seam "
-        f"({int(np.sum(scale < 1.0))} nodes affected)"
+        f"从接缝起 {taper_rings} 圈连接关系上施加边界层渐缩"
+        f"（影响 {int(np.sum(scale < 1.0))} 个节点）"
     )
     return scale
 
@@ -182,8 +182,8 @@ def compute_local_thickness_limit(
 
     if n_capped:
         logger.info(
-            f"Local BL thickness limiting: {n_capped} nodes capped by a "
-            f"nearby facing feature (min cap {min_cap_seen:.4e} m)"
+            f"局部边界层厚度限制：{n_capped} 个节点被"
+            f"相邻对面特征限厚（最小上限 {min_cap_seen:.4e} m）"
         )
         limit = _smooth_thickness_limit(limit, extrude_faces)
     return limit

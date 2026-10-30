@@ -223,10 +223,10 @@ def classify_boundary_groups(
         else np.empty((0, 3), dtype=surface_faces.dtype)
     )
     logger.info(
-        f"Boundary classification: {len(extrude_faces)} faces eligible for "
-        f"BL extrusion (groups: {extruded_group_names}), "
-        f"{len(core_faces)} faces used as-is for the outer domain shell, "
-        f"{len(hole_points)} isolated embedded solid(s) marked as tetgen holes"
+        f"边界分类：{len(extrude_faces)} 个面可做"
+        f"边界层挤出（边界组：{extruded_group_names}），"
+        f"{len(core_faces)} 个面原样作为外部计算域壳，"
+        f"{len(hole_points)} 个孤立内嵌实体标为 tetgen 孔洞"
     )
 
     return extrude_faces, core_faces, extruded_group_names, hole_points

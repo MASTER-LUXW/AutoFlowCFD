@@ -35,7 +35,7 @@ def generate_volume_mesh_from_surface(
 
     # 哪些组挤出边界层、哪些组是滑移/开放边界由类型决定：每个组都必须有确定的类型
     require_specified_bc_types(surface_grid.boundaries)
-    logger.info("Generating volume mesh from surface geometry...")
+    logger.info("由面几何生成体网格...")
 
     params = volume_mesh_params or {}
 
@@ -82,9 +82,9 @@ def generate_volume_mesh_from_surface(
     }
 
     logger.success(
-        f"Volume mesh generated: {volume_mesh.node_count} nodes, "
-        f"{volume_mesh.cell_count} cells, "
-        f"total volume: {volume_mesh.total_volume:.6e} m^3"
+        f"体网格已生成：{volume_mesh.node_count} 个节点，"
+        f"{volume_mesh.cell_count} 个单元，"
+        f"总体积：{volume_mesh.total_volume:.6e} m^3"
     )
 
     return volume_mesh

@@ -47,13 +47,13 @@ class GridMetadata:
             ValueError: 如果数量为负数
         """
         if self.node_count < 0:
-            raise ValueError(f"Node count cannot be negative: {self.node_count}")
+            raise ValueError(f"节点数不能为负：{self.node_count}")
         if self.cell_count < 0:
-            raise ValueError(f"Cell count cannot be negative: {self.cell_count}")
+            raise ValueError(f"单元数不能为负：{self.cell_count}")
 
         logger.debug(
-            f"GridMetadata: {self.node_count} nodes, {self.cell_count} cells, "
-            f"format={self.file_format}"
+            f"GridMetadata：{self.node_count} 个节点，{self.cell_count} 个单元，"
+            f"格式 {self.file_format}"
         )
 
     def summary(self) -> str:
@@ -63,11 +63,11 @@ class GridMetadata:
             str: 可读的摘要字符串
         """
         lines = [
-            "Grid Metadata Summary:",
-            f"  Format: {self.file_format}",
-            f"  Nodes: {self.node_count:,}",
-            f"  Cells: {self.cell_count:,}",
-            f"  Boundary Groups: {len(self.boundary_groups)}",
+            "网格元数据摘要：",
+            f"  格式：{self.file_format}",
+            f"  节点：{self.node_count:,}",
+            f"  单元：{self.cell_count:,}",
+            f"  边界组：{len(self.boundary_groups)}",
         ]
 
         if self.bounding_box:
@@ -76,7 +76,7 @@ class GridMetadata:
             # 而非按轴分组的顺序——那种不匹配会静默错标每个轴。
             min_x, max_x, min_y, max_y, min_z, max_z = self.bounding_box
             lines.append(
-                f"  Bounding Box: [{min_x:.3f}, {max_x:.3f}] x "
+                f"  包围盒：[{min_x:.3f}, {max_x:.3f}] x "
                 f"[{min_y:.3f}, {max_y:.3f}] x [{min_z:.3f}, {max_z:.3f}]"
             )
 

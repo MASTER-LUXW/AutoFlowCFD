@@ -25,19 +25,19 @@ def validate_surface_mesh(
         ValueError: 网格无效时抛出
     """
     if nodes.ndim != 2 or nodes.shape[1] != 3:
-        raise ValueError(f"Nodes must be (n, 3), got {nodes.shape}")
+        raise ValueError(f"nodes 必须是 (n, 3)，实际 {nodes.shape}")
 
     if faces.ndim != 2 or faces.shape[1] != 3:
-        raise ValueError(f"Faces must be (n, 3), got {faces.shape}")
+        raise ValueError(f"faces 必须是 (n, 3)，实际 {faces.shape}")
 
     if faces.max() >= len(nodes):
         raise ValueError(
-            f"Face indices out of range: max={faces.max()}, "
-            f"n_nodes={len(nodes)}"
+            f"面索引越界：最大 {faces.max()}，"
+            f"节点数 {len(nodes)}"
         )
 
     logger.info(
-        f"Surface mesh validated: {len(nodes)} nodes, {len(faces)} faces"
+        f"面网格校验通过：{len(nodes)} 个节点，{len(faces)} 个面"
     )
 
 
@@ -53,13 +53,13 @@ def validate_bounding_box(
         ValueError: 包围盒无效时抛出
     """
     if 'min' not in bounding_box or 'max' not in bounding_box:
-        raise ValueError("Bounding box must have 'min' and 'max' keys")
+        raise ValueError("包围盒必须有 'min' 和 'max' 键")
 
     if len(bounding_box['min']) != 3 or len(bounding_box['max']) != 3:
-        raise ValueError("Bounding box coordinates must be 3D")
+        raise ValueError("包围盒坐标必须是三维")
 
     if np.any(bounding_box['max'] <= bounding_box['min']):
-        raise ValueError("Bounding box max must be > min in all dimensions")
+        raise ValueError("包围盒各维上 max 必须大于 min")
 
 
 def compute_face_normals(

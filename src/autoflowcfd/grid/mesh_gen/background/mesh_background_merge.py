@@ -82,7 +82,7 @@ def _build_merged_mesh(
     # 注意: 此处 surface_nodes 已经是米制单位（由 NASParser.parse 转换）。
     # CLI 传入的 max_cell_size 也是米制。无需额外缩放。
 
-    logger.info("Step 1/4: Classifying boundary groups (extrude vs. core-only)...")
+    logger.info("步骤 1/4：区分边界组（需挤出 / 只用于核心区）...")
     extrude_faces, core_faces, extruded_groups, hole_points = classify_boundary_groups(
         surface_nodes, surface_faces, surface_boundaries, bbox_min, bbox_max
     )
@@ -96,11 +96,11 @@ def _build_merged_mesh(
             # 该几何没有任何边界组被判定为可挤出边界层，--bl-only 在这种
             # 输入上没有意义，必须显式报错，不能静默忽略。
             raise ValueError(
-                "--bl-only was requested, but no boundary group in this surface mesh "
-                "was classified as extrudable (no group has a type in "
-                "BL_EXTRUDE_BC_TYPES) - there is no BL prism layer to "
-                "export. Check the surface mesh's boundary group classification "
-                "(see mesh_domain_classify.py) before retrying."
+                "指定了 --bl-only，但这份面网格里没有边界组"
+                "被归为可挤出（没有组的类型属于"
+                " BL_EXTRUDE_BC_TYPES），没有边界层棱柱可"
+                "导出。请先检查面网格的边界组分类"
+                "（见 mesh_domain_classify.py）再重试。"
             )
         from .mesh_background_merge_no_bl import _build_merged_mesh_no_bl
         return _build_merged_mesh_no_bl(

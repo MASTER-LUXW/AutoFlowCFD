@@ -102,10 +102,10 @@ class _GPUSolverIOMixin:
             # 点），走到这里说明初始化被跳过或状态被破坏，直接失败而
             # 不是悄悄用一个和网格尺度无关的假常量继续算。
             raise RuntimeError(
-                f"Wall distance field not computed for turbulence model "
-                f"'{self.turb_model_name}'. Please ensure _init_wall_distance_gpu() "
-                f"ran during solver initialization. Industrial-grade calculation "
-                f"requires accurate wall distance, not simplified estimates."
+                f"湍流模型 "
+                f"'{self.turb_model_name}' 的壁面距离场没有算出。请确认求解器初始化时运行了 _init_wall_distance_gpu()"
+                f"：工业级计算"
+                f"需要精确壁面距离，不能用简化估计。"
             )
 
         return grad_vel, d_wall

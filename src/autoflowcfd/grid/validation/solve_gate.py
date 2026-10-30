@@ -24,13 +24,13 @@ def enforce_solve_quality_gate(volume_data, report=None, skip: bool = False) -> 
     if report is None:
         from autoflowcfd.grid.validation.quality_validator import MeshQualityValidator
 
-        print("Validating volume mesh quality before solving...")
+        print("求解前校验体网格质量...")
         report = MeshQualityValidator().validate_volume_mesh(volume_data)
     if not report.passed:
         raise MeshQualityGateError(
             f"网格质量门检查未通过，拒绝求解（避免残差在退化单元处异常放大）：\n{report.summary()}\n"
             f"明确了解风险、只是临时诊断时可以跳过这道检查（命令行 --skip-quality-check / API skip_quality_check=True）。")
-    print("✅ Volume mesh quality gate passed")
+    print("✅ 体网格质量门通过")
 
 
 def high_order_mesh_for_solver(volume_data, order: int, report=None, skip_quality_check: bool = False) -> HighOrderMesh:

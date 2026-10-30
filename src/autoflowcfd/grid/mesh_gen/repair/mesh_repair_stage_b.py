@@ -56,8 +56,8 @@ def run_stage_b_repair(
 
         b_prime_attempt_count += 1
         if np.any(bad_mask):
-            logger.warning(f"Stage B' attempt {b_prime_attempt_count}/{max_b_prime_attempts} completed, "
-                           f"{int(np.sum(bad_mask))} bad cells remain.")
+            logger.warning(f"阶段 B' 第 {b_prime_attempt_count}/{max_b_prime_attempts} 次尝试完成，"
+                           f"还剩 {int(np.sum(bad_mask))} 个坏单元。")
 
         # remesh_core_cavity 会将新单元拼接到被移除的空腔单元位置——
         # merged_cells 的大小/内容发生了变化（甚至可能长度不变：空腔
@@ -76,7 +76,7 @@ def run_stage_b_repair(
         pre_repair_faces = FaceExtractor.extract_faces(merged_cells.astype(np.int32), node_arr)
 
     if np.any(bad_mask):
-        logger.warning(f"Stage B' reached max attempts ({max_b_prime_attempts}), "
-                       f"{int(np.sum(bad_mask))} bad cells remain.")
+        logger.warning(f"阶段 B' 已达最大尝试次数（{max_b_prime_attempts}），"
+                       f"还剩 {int(np.sum(bad_mask))} 个坏单元。")
 
     return merged_nodes, merged_cells, bad_mask, repair_actions

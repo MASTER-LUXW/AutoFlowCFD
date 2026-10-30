@@ -28,7 +28,7 @@ def parse_nastran_float(value_str: str) -> float:
         ValueError: 字符串无法解析时
     """
     if not value_str:
-        raise ValueError("Empty string")
+        raise ValueError("空字符串")
 
     value_str = value_str.strip()
 
@@ -53,4 +53,4 @@ def parse_nastran_float(value_str: str) -> float:
         return mantissa * (10 ** exponent)
 
     # 仍然无法解析则报错
-    raise ValueError(f"Cannot parse Nastran float: '{value_str}'")
+    raise ValueError(f"无法解析 Nastran 浮点数：'{value_str}'")

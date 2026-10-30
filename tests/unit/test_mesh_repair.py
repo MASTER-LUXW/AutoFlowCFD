@@ -85,7 +85,7 @@ class TestSmoothBadCells:
         report_after = validator.validate(new_nodes, cells, cell_type="tetrahedron")
         assert report_after.passed is True
         assert np.allclose(new_nodes[iC], [0.0, 0.0, 0.0], atol=1e-9)
-        assert any("moved" in a for a in actions)
+        assert any("移动" in a for a in actions)
 
     def test_never_moves_boundary_nodes(self):
         nodes, cells, iC = _bipyramid()
@@ -138,4 +138,4 @@ class TestSmoothBadCells:
 
         assert np.allclose(new_nodes, nodes)
         assert not np.any(bad_mask)
-        assert any("already within thresholds" in a for a in actions)
+        assert any("已在阈值内" in a for a in actions)

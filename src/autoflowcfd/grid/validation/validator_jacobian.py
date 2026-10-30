@@ -29,7 +29,7 @@ def check_jacobian(grid_data: GridData) -> Dict[str, float]:
         正雅可比表示有效的单元方向。
         负或接近零的雅可比表示反转或退化的单元。
     """
-    logger.debug("Computing Jacobian determinants...")
+    logger.debug("计算 Jacobian 行列式...")
 
     connectivity = grid_data.cells.connectivity
     # 雅可比行列式（叉积的模）= 2 倍三角形面积，与 quality_metrics 同一个面积公式
@@ -55,9 +55,9 @@ def check_jacobian(grid_data: GridData) -> Dict[str, float]:
     }
 
     logger.debug(
-        f"Jacobian - Max: {stats['max']:.6f}, "
-        f"Avg: {stats['avg']:.6f}, Min: {stats['min']:.6f}, "
-        f"Negative: {stats['negative_count']}"
+        f"Jacobian：最大 {stats['max']:.6f}，"
+        f"平均 {stats['avg']:.6f}，最小 {stats['min']:.6f}，"
+        f"负值 {stats['negative_count']} 个"
     )
 
     return stats

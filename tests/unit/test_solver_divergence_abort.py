@@ -69,7 +69,7 @@ class TestCheckResidualFinite:
                                   last_finite=7.859027e8)
         msg = str(ei.value)
         assert 'P2' in msg
-        assert 'Iter 104' in msg
+        assert '第 104 步' in msg
         assert '7.859027e+08' in msg
         # 常见成因都要在场（CFL：显式与隐式两种推进各自的含义 / 网格质量门）
         assert 'CFL' in msg and 'Newton-Krylov' in msg and 'rk3' in msg
@@ -86,7 +86,7 @@ class TestCheckResidualFinite:
         """不区分阶数的调用方（GPU 单机/多 GPU）可以不传 order。"""
         with pytest.raises(SolverDivergedError) as ei:
             check_residual_finite(np.nan, iteration=5)
-        assert 'Iter 5' in str(ei.value)
+        assert '第 5 步' in str(ei.value)
         assert 'P' not in str(ei.value).split('Iter')[0].strip()
 
     def test_is_a_runtime_error(self):
@@ -232,7 +232,7 @@ class TestSolveLoopActuallyAborts:
 
         # 第 3 步（1 起算）是 nan，循环必须在那一步抛出
         assert calls['step'] == 3, f"发散后仍继续迭代：step 被调了 {calls['step']} 次"
-        assert 'Iter 3' in str(ei.value)
+        assert '第 3 步' in str(ei.value)
         # 前两步正常，回调应当只收到 1 和 2 —— 第 3 步（nan）不能落盘
         assert seen == [1, 2], f"发散那一步仍调用了 checkpoint 回调：{seen}"
         # 上一个有限残差要如实报出来

@@ -21,70 +21,70 @@ def evaluate_quality(report: MeshQualityReport, thresholds: dict) -> None:
     if report.negative_volumes > thresholds['max_negative_volumes']:
         report.passed = False
         report.warnings.append(
-            f"CRITICAL: {report.negative_volumes} cells with negative volume"
+            f"严重：{report.negative_volumes} 个单元体积为负"
         )
 
     # 全局体积比现在仅供参考——见
     # MeshQualityReport 文档字符串了解为何不作为关卡。
     if report.volume_ratio > thresholds['max_volume_ratio']:
         report.warnings.append(
-            f"INFO: Global volume ratio {report.volume_ratio:.2e} exceeds "
-            f"{thresholds['max_volume_ratio']:.2e} - expected for a "
-            f"graded BL mesh, not itself a defect. See adjacent-cell "
-            f"volume ratio below for the metric that actually matters."
+            f"提示：全局体积比 {report.volume_ratio:.2e} 超过 "
+            f"{thresholds['max_volume_ratio']:.2e}：边界层渐变网格"
+            f"本来如此，本身不是缺陷。真正要看的是下面的"
+            f"相邻单元体积比。"
         )
 
     if report.adjacent_volume_ratio_max > thresholds['max_adjacent_volume_ratio']:
         report.passed = False
         report.warnings.append(
-            f"HIGH: Max adjacent-cell volume ratio {report.adjacent_volume_ratio_max:.2f} "
-            f"exceeds threshold {thresholds['max_adjacent_volume_ratio']:.2f} - "
-            f"Green-Gauss gradient reconstruction (grad ~ 1/V) will be severely "
-            f"ill-conditioned at these cells, and will pollute their neighbours' fluxes"
+            f"高：最大相邻单元体积比 {report.adjacent_volume_ratio_max:.2f} "
+            f"超过阈值 {thresholds['max_adjacent_volume_ratio']:.2f}："
+            f"这些单元上 Green-Gauss 梯度重构（grad ~ 1/V）会严重"
+            f"病态，并污染相邻单元的通量"
         )
 
     if report.orthogonality_max > thresholds['max_orthogonality_angle']:
         report.passed = False
         report.warnings.append(
-            f"HIGH: Max non-orthogonality {report.orthogonality_max:.1f} deg exceeds "
-            f"threshold {thresholds['max_orthogonality_angle']:.1f} deg"
+            f"高：最大非正交角 {report.orthogonality_max:.1f} 度超过"
+            f"阈值 {thresholds['max_orthogonality_angle']:.1f} 度"
         )
 
     if report.bl_max_aspect_ratio is not None and report.bl_max_aspect_ratio > thresholds['bl_max_aspect_ratio']:
         report.warnings.append(
-            f"MEDIUM: BL-region max aspect ratio {report.bl_max_aspect_ratio:.2f} exceeds "
-            f"threshold {thresholds['bl_max_aspect_ratio']:.2f}"
+            f"中：边界层区最大长宽比 {report.bl_max_aspect_ratio:.2f} 超过"
+            f"阈值 {thresholds['bl_max_aspect_ratio']:.2f}"
         )
     if report.core_max_aspect_ratio is not None and report.core_max_aspect_ratio > thresholds['core_max_aspect_ratio']:
         report.warnings.append(
-            f"MEDIUM: Core-region max aspect ratio {report.core_max_aspect_ratio:.2f} exceeds "
-            f"threshold {thresholds['core_max_aspect_ratio']:.2f}"
+            f"中：核心区最大长宽比 {report.core_max_aspect_ratio:.2f} 超过"
+            f"阈值 {thresholds['core_max_aspect_ratio']:.2f}"
         )
     if report.bl_max_aspect_ratio is None and report.max_aspect_ratio > thresholds['max_aspect_ratio']:
         report.warnings.append(
-            f"MEDIUM: Max aspect ratio {report.max_aspect_ratio:.2f} exceeds "
-            f"threshold {thresholds['max_aspect_ratio']:.2f}"
+            f"中：最大长宽比 {report.max_aspect_ratio:.2f} 超过"
+            f"阈值 {thresholds['max_aspect_ratio']:.2f}"
         )
 
     if report.max_skewness > thresholds['max_skewness']:
         report.passed = False
         report.warnings.append(
-            f"HIGH: Max skewness {report.max_skewness:.4f} exceeds threshold "
+            f"高：最大偏斜度 {report.max_skewness:.4f} 超过阈值 "
             f"{thresholds['max_skewness']:.4f}"
         )
 
     if report.n_overlapping_cells > thresholds['max_overlapping_cells']:
         report.passed = False
         report.warnings.append(
-            f"CRITICAL: {report.n_overlapping_cells} cells physically overlap a "
-            f"different, non-adjacent cell's faces"
+            f"严重：{report.n_overlapping_cells} 个单元与不相邻"
+            f"单元的面发生物理重叠"
         )
     if report.n_close_cell_pairs > 0:
         report.warnings.append(
-            f"INFO: {report.n_close_cell_pairs} cell pair(s) are close enough to "
-            f"overlap with a small further parameter change "
-            + (f"(min gap {report.overlap_min_gap:.3e} m)" if report.overlap_min_gap is not None else "")
-            + " - not a defect by itself, see summary for details"
+            f"提示：{report.n_close_cell_pairs} 对单元已足够贴近，"
+            f"参数再稍变就可能重叠"
+            + (f"（最小间隙 {report.overlap_min_gap:.3e} m）" if report.overlap_min_gap is not None else "")
+            + "，本身不是缺陷，详情见摘要"
         )
 
 
@@ -97,48 +97,48 @@ def generate_recommendations(report: MeshQualityReport, thresholds: dict) -> Non
     """
     if report.negative_volumes > 0:
         report.recommendations.append(
-            "Fix negative volumes: Check surface mesh orientation and repair "
-            "self-intersecting elements"
+            "修复负体积：检查面网格朝向并修复"
+            "自相交单元"
         )
 
     if report.n_overlapping_cells > 0:
         report.recommendations.append(
-            "Fix overlapping cells: usually a BL extrusion front crossing a "
-            "facing surface (tight underbody-to-ground gaps) or a core-fill "
-            "artifact at a tight BL seam - see the mesh repair loop "
-            "(grid/mesh_gen/repair/mesh_repair.py) for automated local cavity re-tiling"
+            "修复重叠单元：通常是边界层挤出阵面穿过"
+            "对面（如车底与地面的窄缝），或窄接缝处"
+            "核心区填充的瑕疵；自动局部空腔重划分见网格修复流程"
+            "（grid/mesh_gen/repair/mesh_repair.py）"
         )
 
     if report.adjacent_volume_ratio_max > thresholds['max_adjacent_volume_ratio']:
         report.recommendations.append(
-            "Reduce adjacent-cell volume ratio: usually caused by degenerate "
-            "(sliver) tetrahedra at sharp convex edges/corners of the body, or "
-            "abrupt tetgen size-grading transitions in the core fill - see the "
-            "mesh repair loop (grid/mesh_gen/repair/mesh_repair.py) for automated fixes"
+            "降低相邻单元体积比：通常由物体尖锐凸边 / 角上的"
+            "退化（薄片）四面体，或核心区填充里"
+            " tetgen 尺寸突变造成；自动修复见"
+            "网格修复流程（grid/mesh_gen/repair/mesh_repair.py）"
         )
 
     if report.orthogonality_max > thresholds['max_orthogonality_angle']:
         report.recommendations.append(
-            "Reduce non-orthogonality: smooth or locally re-mesh the implicated "
-            "cells - Green-Gauss gradient accuracy degrades sharply beyond this"
+            "降低非正交角：对相关单元做光顺或局部重划分"
+            "；超过这个角度 Green-Gauss 梯度精度急剧下降"
         )
 
     if (report.bl_max_aspect_ratio or 0) > thresholds['bl_max_aspect_ratio']:
         report.recommendations.append(
-            "Improve BL-region aspect ratio: reduce growth_rate or first-layer "
-            "min_cell_size"
+            "改善边界层区长宽比：减小 growth_rate 或首层"
+            " min_cell_size"
         )
     if (report.core_max_aspect_ratio or report.max_aspect_ratio) > thresholds.get('core_max_aspect_ratio',
                                                                                   thresholds['max_aspect_ratio']):
         report.recommendations.append(
-            "Improve core-region aspect ratio: tighten max_cell_size grading"
+            "改善核心区长宽比：收紧 max_cell_size 渐变"
         )
 
     if report.max_skewness > 0.9:
         report.recommendations.append(
-            "Reduce skewness: improve mesh generation parameters, consider "
-            "using different algorithm or smoothing"
+            "降低偏斜度：改善网格生成参数，考虑"
+            "换算法或做光顺"
         )
 
     if not report.recommendations and report.passed:
-        report.recommendations.append("Mesh quality is good - no immediate action needed")
+        report.recommendations.append("网格质量良好，无需处理")

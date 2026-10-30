@@ -58,22 +58,22 @@ class NASParser:
         from .units import UNITS_CHOICES
 
         if units not in UNITS_CHOICES:
-            raise ValueError(f"units must be one of {UNITS_CHOICES}, got {units!r}")
+            raise ValueError(f"units 必须是 {UNITS_CHOICES} 之一，实际 {units!r}")
         self.units = units
         #: parse() 之后为实际单位 'mm' / 'm'（units='auto' 时由包围盒判定）
         self.resolved_units: Optional[str] = None
         self.bc_types = dict(bc_types or {})
 
         if not self.file_path.exists():
-            raise FileNotFoundError(f"NAS file not found: {file_path}")
+            raise FileNotFoundError(f"找不到 NAS 文件：{file_path}")
 
         if self.file_path.suffix.lower() not in ['.nas', '.bdf']:
             logger.warning(
-                f"File extension '{self.file_path.suffix}' is not standard "
-                f"for NAS files (.nas or .bdf). Proceeding anyway."
+                f"文件扩展名 '{self.file_path.suffix}' 不是 NAS 文件的标准扩展名"
+                f"（.nas 或 .bdf），仍继续。"
             )
 
-        logger.info(f"NAS parser initialized: {file_path}")
+        logger.debug(f"NAS 解析器已初始化：{file_path}")
 
     def parse(self) -> GridData:
         """解析 NAS 面网格文件。
@@ -88,28 +88,28 @@ class NASParser:
             NASFormatError: 文件格式不支持或损坏
             NASParseError: 解析过程中发生错误
         """
-        logger.info(f"Parsing NAS file: {self.file_path}")
+        logger.info(f"解析 NAS 文件：{self.file_path}")
 
         try:
             # 第 1 步：识别文件版本
             self.version = self._detect_version()
-            logger.info(f"Detected NAS version: {self.version}")
+            logger.info(f"检测到 NAS 版本：{self.version}")
 
             if self.version not in self.SUPPORTED_VERSIONS:
                 raise NASFormatError(
-                    f"Unsupported NAS version: {self.version}. "
-                    f"Supported versions: {self.SUPPORTED_VERSIONS}"
+                    f"不支持的 NAS 版本：{self.version}。"
+                    f"支持的版本：{self.SUPPORTED_VERSIONS}"
                 )
 
             # 第 2 步：解析节点（委托）
-            logger.info("Parsing nodes...")
+            logger.info("解析节点...")
             nodes, node_id_to_index = parse_nodes_from_nas(
                 str(self.file_path), self.encoding
             )
-            logger.info(f"Parsed {nodes.count:,} nodes")
+            logger.info(f"已解析 {nodes.count:,} 个节点")
 
             if nodes.count == 0:
-                raise NASParseError("No nodes found in NAS file")
+                raise NASParseError("NAS 文件里没有节点")
 
             # 坐标换算到米（units='auto' 时先检测单位）
             raw_extent = float(max(
@@ -126,11 +126,11 @@ class NASParser:
             nodes.z = nodes.z * scale_factor
 
             # 第 3 步：解析单元（委托）
-            logger.info("Parsing cells...")
+            logger.info("解析单元...")
             surface_cells, cell_pids = parse_cells_from_nas(
                 str(self.file_path), node_id_to_index, self.encoding
             )
-            logger.info(f"Parsed {surface_cells.count:,} surface cells")
+            logger.info(f"已解析 {surface_cells.count:,} 个面单元")
 
             if surface_cells.count == 0:
                 # 常见原因：文件其实是体网格（CTETRA/CPENTA，例如 ANSA 的体网格导出），被交给了只找 CTRIA3
@@ -148,19 +148,19 @@ class NASParser:
                     pass
                 if looks_like_volume_mesh:
                     raise NASParseError(
-                        f"No CTRIA3 surface cells found in {self.file_path} - it contains "
-                        f"CTETRA/CPENTA volume elements instead (e.g. an already-generated "
-                        f"volume mesh, such as ANSA's own volume export). Use 'autoflowcfd "
+                        f"{self.file_path} 里没有 CTRIA3 面单元：它含有"
+                        f" CTETRA / CPENTA 体单元（例如已生成的"
+                        f"体网格，如 ANSA 导出的体网格）。请用 'autoflowcfd "
                         f"grid import-volume {self.file_path} -s <original_surface.nas> "
-                        f"-o <output.pkl>' instead of parsing this file directly as a "
-                        f"surface mesh."
+                        f"-o <output.pkl>'，不要把这个文件直接当"
+                        f"面网格解析。"
                     )
-                raise NASParseError("No cells found in NAS file")
+                raise NASParseError("NAS 文件里没有单元")
 
             # 第 4 步：解析边界（委托）。把每个保留下来的单元已解析出的 PID（cells_data）直接传过去，
             # 而不是让 parse_boundary_properties 再独立扫描一遍 CTRIA3：第二遍扫描不知道 parse_cells_from_nas
             # 跳过了哪些单元（引用了不存在的节点），一旦有单元被跳过，单元编号就和 surface_cells 对不上。
-            logger.info("Parsing boundary conditions...")
+            logger.info("解析边界条件...")
             cells_data = list(enumerate(cell_pids.tolist()))
             boundaries = parse_boundary_properties(
                 str(self.file_path),
@@ -170,7 +170,7 @@ class NASParser:
             )
             from .boundary_types import apply_bc_types
             apply_bc_types(boundaries, self.bc_types)
-            logger.info(f"Parsed {len(boundaries.groups)} boundary groups")
+            logger.info(f"已解析 {len(boundaries.groups)} 个边界组")
 
             # 第 5 步：计算包围盒
             bounding_box = self._compute_bounding_box(nodes)
@@ -185,16 +185,16 @@ class NASParser:
             grid_data = GridData(nodes=nodes, cells=surface_cells, boundaries=boundaries, metadata=metadata)
 
             logger.success(
-                f"NAS file parsed successfully: "
-                f"{nodes.count:,} nodes, {surface_cells.count:,} cells, "
-                f"{len(boundaries.groups)} boundary groups"
+                f"NAS 文件解析成功："
+                f"{nodes.count:,} 个节点，{surface_cells.count:,} 个单元，"
+                f"{len(boundaries.groups)} 个边界组"
             )
             return grid_data
 
         except NASParserError:
             raise
         except Exception as e:
-            raise NASParseError(f"Unexpected error during parsing: {str(e)}") from e
+            raise NASParseError(f"解析时发生意外错误：{str(e)}") from e
 
     def generate_volume_mesh_from_surface(
         self,
@@ -241,11 +241,11 @@ class NASParser:
                     if 'NASTRAN' in line_upper or 'BDF' in line_upper:
                         return "v24"
 
-                logger.warning("No version marker found in NAS file. Assuming v24 format.")
+                logger.warning("NAS 文件没有版本标记，按 v24 格式处理。")
                 return "v24"
 
         except Exception as e:
-            raise NASFormatError(f"Failed to detect NAS version: {str(e)}") from e
+            raise NASFormatError(f"检测 NAS 版本失败：{str(e)}") from e
 
     def _compute_bounding_box(self, nodes: NodeArray):
         """计算表面网格的精确包围盒（不加 buffer）。
@@ -266,7 +266,7 @@ class NASParser:
         min_z, max_z = float(nodes.z.min()), float(nodes.z.max())
 
         logger.debug(
-            f"Bounding box (exact, unpadded): "
+            f"包围盒（精确、无外扩）："
             f"x=[{min_x:.4f}, {max_x:.4f}], y=[{min_y:.4f}, {max_y:.4f}], "
             f"z=[{min_z:.4f}, {max_z:.4f}]"
         )

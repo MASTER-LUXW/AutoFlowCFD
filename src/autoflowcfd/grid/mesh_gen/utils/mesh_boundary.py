@@ -195,8 +195,8 @@ def map_generated_boundaries(
     bmap = BoundaryMap.from_exterior_faces(ext["names"], ext["face_nodes"], ext["owner"], ext["group"],
                                            surface_boundaries.bc_types)
     logger.info(
-        f"Generated-mesh boundary mapping: {len(host)} exterior faces cover the {len(ext['tri_area'])} input "
-        f"surface triangles exactly, {len(bmap.groups)} group(s): {bmap.face_counts()}"
+        f"生成网格的边界映射：{len(host)} 个外表面恰好覆盖 {len(ext['tri_area'])} 个输入"
+        f"面三角形，{len(bmap.groups)} 个边界组：{bmap.face_counts()}"
     )
     return bmap
 
@@ -312,7 +312,7 @@ def map_boundaries_by_geometry(
     """
     from ...schema.grid_boundaries import BoundaryMap
 
-    logger.info("Mapping surface boundaries to external volume mesh by geometry...")
+    logger.info("按几何把面边界映射到外部体网格...")
 
     faces = volume_mesh.ensure_faces_exist()
     boundary_face_idx = faces.get_boundary_face_indices()
@@ -336,7 +336,7 @@ def map_boundaries_by_geometry(
     bmap = BoundaryMap.from_exterior_faces(names, faces.node_connectivity[boundary_face_idx], owner, group,
                                            surface_grid.boundaries.bc_types)
     logger.info(
-        f"Geometric boundary mapping completed: {len(boundary_face_idx)} exterior faces, {len(bmap.groups)} group(s): "
+        f"几何边界映射完成：{len(boundary_face_idx)} 个外表面，{len(bmap.groups)} 个边界组："
         f"{bmap.face_counts()}"
     )
     return bmap

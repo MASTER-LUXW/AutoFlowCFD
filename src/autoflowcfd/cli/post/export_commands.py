@@ -77,7 +77,7 @@ def export_vtk(
         若未指定 --grid 和 --checkpoint，命令会尝试从算例目录结构里自动
         探测。
     """
-    logger.info(f"Exporting VTK data from case: {case}")
+    logger.info(f"导出 VTK 数据，算例：{case}")
 
     try:
         from autoflowcfd.postprocess import VTKExporter
@@ -85,10 +85,10 @@ def export_vtk(
         # 准备变量列表
         if not variables:
             var_list = ['velocity', 'pressure']
-            logger.info(f"No variables specified, using defaults: {var_list}")
+            logger.info(f"未指定变量，使用默认：{var_list}")
         else:
             var_list = list(variables)
-            logger.info(f"Exporting variables: {var_list}")
+            logger.info(f"导出变量：{var_list}")
 
         if high_order:
             _export_high_order(case, checkpoint, surface_mesh, skip_quality_check, output, var_list, binary,
@@ -119,7 +119,7 @@ def export_vtk(
         # （`core/turbulence/output.py` 的 `turb_cell_*` 字段）。
         from autoflowcfd.core.turbulence.output import turbulence_fields_from_checkpoint
 
-        logger.info("Creating VTK exporter...")
+        logger.info("创建 VTK 导出器...")
         exporter = VTKExporter(
             grid_data=grid_data,
             solution=solution,
@@ -136,9 +136,9 @@ def export_vtk(
             if not output_path.suffix:
                 output_path = output_path.with_suffix('.vtk')
         else:
-            raise ValueError(f"Unsupported file format: {output_path.suffix}")
+            raise ValueError(f"不支持的文件格式：{output_path.suffix}")
 
-        logger.info(f"Exporting to: {output_path} (format: {fmt}, boundaries_only: {boundaries_only})")
+        logger.info(f"导出到：{output_path}（格式 {fmt}，仅边界 {boundaries_only}）")
         if boundaries_only:
             vtk_path = exporter.export_boundaries(
                 output_path=str(output_path),
@@ -156,34 +156,34 @@ def export_vtk(
 
         # 成功提示
         click.echo("\n" + "="*70)
-        click.echo("✅ VTK Export Successful")
+        click.echo("✅ VTK 导出成功")
         click.echo("="*70)
-        click.echo(f"Output file:     {vtk_path}")
-        click.echo(f"Format:          {fmt.upper()}")
-        click.echo(f"Variables:       {', '.join(var_list)}")
-        click.echo(f"Iteration:       {iteration}")
-        click.echo(f"Grid cells:      {grid_data.cell_count:,}")
+        click.echo(f"输出文件：{vtk_path}")
+        click.echo(f"格式：    {fmt.upper()}")
+        click.echo(f"变量：    {', '.join(var_list)}")
+        click.echo(f"迭代步：  {iteration}")
+        click.echo(f"网格单元：{grid_data.cell_count:,}")
         click.echo("="*70)
-        click.echo("\n💡 Next steps:")
-        click.echo("  1. Open ParaView")
+        click.echo("\n💡 下一步：")
+        click.echo("  1. 打开 ParaView")
         click.echo(f"  2. File → Open → {vtk_path}")
-        click.echo("  3. Click Apply to load data")
-        click.echo("  4. Select coloring variable (Velocity/Pressure)")
+        click.echo("  3. 点击 Apply 加载数据")
+        click.echo("  4. 选择着色变量（Velocity / Pressure）")
         click.echo("="*70)
 
     except FileNotFoundError as e:
-        logger.error(f"File not found: {e}")
+        logger.error(f"找不到文件：{e}")
         raise click.ClickException(str(e))
 
     except ValueError as e:
-        logger.error(f"Validation error: {e}")
+        logger.error(f"校验错误：{e}")
         raise click.ClickException(str(e))
 
     except Exception as e:
-        logger.error(f"VTK export failed: {e}")
+        logger.error(f"VTK 导出失败：{e}")
         import traceback
         logger.debug(traceback.format_exc())
-        raise click.ClickException(f"VTK export failed: {e}")
+        raise click.ClickException(f"VTK 导出失败：{e}")
 
 
 def _export_high_order(case, checkpoint, surface_mesh, skip_quality_check, output, var_list, binary, boundaries_only):

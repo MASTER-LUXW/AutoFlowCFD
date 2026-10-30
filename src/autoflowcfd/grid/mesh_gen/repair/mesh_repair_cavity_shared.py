@@ -272,11 +272,11 @@ def _weld_near_coincident_boundary_points(
         new_global_pts = new_global_pts[used]
 
     logger.info(
-        f"Cavity boundary weld: merged {n - len(survivors)} near-coincident "
-        f"point(s) (tolerance {tol:.4e} m = {tolerance_fraction:.1%} of local "
-        f"median edge length {local_scale:.4e} m) before local retile"
-        + (f", dropped {n_degenerate} degenerate face(s)" if n_degenerate else "")
-        + (f", {int(glued.sum()) // 2} glued face pair(s)" if glued.any() else "")
+        f"空腔边界焊接：合并 {n - len(survivors)} 个近重合"
+        f"点（容差 {tol:.4e} m，即局部中位边长的 {tolerance_fraction:.1%}，"
+        f"中位边长 {local_scale:.4e} m），之后局部重划分"
+        + (f"，删除 {n_degenerate} 个退化面" if n_degenerate else "")
+        + (f"，{int(glued.sum()) // 2} 对粘合面" if glued.any() else "")
     )
 
     return (new_local_points, new_faces.astype(local_faces.dtype), new_global_pts,

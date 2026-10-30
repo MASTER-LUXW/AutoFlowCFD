@@ -130,7 +130,7 @@ def import_external_volume_mesh(
         raise ValueError("repair=True 需要 validate=True（修复由质量检查结果触发）")
     volume_mesh = parse_volume_mesh_nas(volume_mesh_path, units=units)
 
-    logger.info(f"Parsing companion surface mesh for boundary attribution: {surface_mesh_path}")
+    logger.info(f"解析配套面网格以归属边界：{surface_mesh_path}")
     # 面网格与体网格必须按同一长度单位读入（此前面网格恒按默认 'mm'，units='m' 时边界几何归属整体错位）
     surface_grid = NASParser(surface_mesh_path, units=units, bc_types=bc_types).parse()
     from ...nas_io.boundary_types import require_specified_bc_types
@@ -152,29 +152,29 @@ def import_external_volume_mesh(
         return volume_mesh, None
 
     validator = MeshQualityValidator()
-    logger.info("Checking external volume mesh quality (pre-repair)...")
+    logger.info("检查外部体网格质量（修复前）...")
     report = validator.validate_volume_mesh(volume_mesh, check_overlap=check_overlap)
     logger.info(f"\n{report.summary()}")
 
     if report.passed or not repair:
         if not report.passed:
             logger.warning(
-                "Quality check failed and repair=False - returning the mesh as-is "
-                "(best-effort; see report above)"
+                "质量检查未通过且 repair=False：原样返回网格"
+                "（见上方报告）"
             )
         return volume_mesh, report
 
-    logger.info("Quality check failed - attempting Stage A smoothing (tet region only)...")
+    logger.info("质量检查未通过：尝试阶段 A 光顺（只处理四面体区）...")
     volume_mesh = _smooth_external_tets(volume_mesh, max_repair_passes)
 
-    logger.info("Re-checking external volume mesh quality (post-repair)...")
+    logger.info("复查外部体网格质量（修复后）...")
     report = validator.validate_volume_mesh(volume_mesh, check_overlap=check_overlap)
     logger.info(f"\n{report.summary()}")
     if not report.passed:
         logger.warning(
-            "Quality check still failing after Stage A - returning the best-effort "
-            "repaired mesh anyway (see report above). This mesh may diverge if solved "
-            "as-is; 'autoflowcfd solve steady'/'transient' will still enforce this gate "
-            "before any iterations run, unless --skip-quality-check is passed."
+            "阶段 A 后质量检查仍未通过：仍返回修复后的"
+            "网格（见上方报告）。直接求解可能发散；"
+            "'autoflowcfd solve steady' / 'transient' 仍会在"
+            "开始迭代前强制这道质量门，除非传 --skip-quality-check。"
         )
     return volume_mesh, report

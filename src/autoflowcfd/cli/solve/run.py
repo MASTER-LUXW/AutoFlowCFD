@@ -147,17 +147,17 @@ def _print_header(run: SolveRun) -> None:
         return
     backend = "gpu (multi-GPU)" if run.multi_gpu else run.backend
     if run.distributed:
-        backend += f" | MPI ranks: {run.n_ranks}" + (" (fully distributed)" if run.fully_distributed else "")
+        backend += f" | MPI 进程：{run.n_ranks}" + ("（完全分布式）" if run.fully_distributed else "")
     transient = run.time_accurate or run.time_scheme == TimeIntegrationScheme.DUAL_TIME
-    print(f"\nInput Grid : {run.input_file}")
-    print(f"Backend    : {backend} | Order: P{run.order} | Time scheme: {run.time_scheme.value}"
-          + (" (time-accurate)" if run.time_accurate else ""))
-    print(f"Turbulence : {run.turbulence_model} | Steps: {run.max_iter}"
+    print(f"\n输入网格：{run.input_file}")
+    print(f"后端：{backend} | 阶数：P{run.order} | 时间格式：{run.time_scheme.value}"
+          + ("（时间精确）" if run.time_accurate else ""))
+    print(f"湍流模型：{run.turbulence_model} | 步数：{run.max_iter}"
           + (f" | dt: {run.dt:.2e} s" if transient else ""))
     if run.init_checkpoint:
-        print(f"Init From  : {run.init_checkpoint}")
+        print(f"初场来自：{run.init_checkpoint}")
     if run.probes:
-        print(f"Probes     : {len(run.probes)}")
+        print(f"探针：{len(run.probes)} 个")
     if run.force_history:
         print("Forces     : 逐步气动力历史 forces.csv")
     print()

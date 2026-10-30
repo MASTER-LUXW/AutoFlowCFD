@@ -96,9 +96,9 @@ def compute_vertex_corner_thickness_limit(
 
     if n_vertex_nodes:
         logger.info(
-            f"Vertex-corner thickness limit: {n_vertex_nodes} true 3D-vertex "
-            f"node(s) (>=2 distinct sharp-edge directions converging) capped "
-            f"by their own combined implied curvature radius (min cap "
+            f"顶点角厚度限制：{n_vertex_nodes} 个真三维顶点"
+            f"（至少两个不同的尖边方向汇聚）按"
+            f"自身合成的等效曲率半径限厚（最小上限 "
             f"{float(np.min(limit[np.isfinite(limit)])):.4e} m)"
         )
         limit = _smooth_thickness_limit(limit, extrude_faces)

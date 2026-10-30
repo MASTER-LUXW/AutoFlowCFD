@@ -149,11 +149,11 @@ class TestGridValidator:
         results = validator.validate()
 
         summary = results['summary']
-        assert "GRID QUALITY VALIDATION REPORT" in summary
-        assert "Aspect Ratio:" in summary
-        assert "Skewness:" in summary
-        assert "Jacobian Determinant:" in summary
-        assert "RESULT:" in summary
+        assert "网格质量校验报告" in summary
+        assert "长宽比：" in summary
+        assert "偏斜度：" in summary
+        assert "Jacobian 行列式：" in summary
+        assert "结论：" in summary
 
     def test_threshold_violation_detection(self, stretched_grid: GridData) -> None:
         """能检出超过阈值的情形。"""
@@ -180,7 +180,7 @@ class TestGridValidator:
         """指标名非法抛 ValueError。"""
         validator = GridValidator(simple_grid)
 
-        with pytest.raises(ValueError, match="Invalid metric"):
+        with pytest.raises(ValueError, match="无效的指标"):
             validator.get_quality_histogram('invalid_metric')
 
     def test_multiple_cells_validation(self) -> None:
@@ -271,7 +271,7 @@ class TestGridValidator:
         validator.thresholds['aspect_ratio_max'] = 0.5 * base['aspect_ratio']['max']
         tightened = validator.validate()
         assert not tightened['passed']
-        assert 'Aspect ratio' in tightened['summary']
+        assert '长宽比' in tightened['summary']
 
     def test_validation_with_negative_jacobian(self) -> None:
         """处理绕向不一致（翻转）的单元。

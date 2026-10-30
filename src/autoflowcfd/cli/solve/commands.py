@@ -156,7 +156,7 @@ def resume(checkpoint_file: str, max_iter: int, backend: Optional[str],
             `core/utils/order_continuation/turbulence_reset.py`）
         force_history: 从本次续算起写逐步气动力历史（原算例已在写时自动接着写，`core/probes/forces.py`）
     """
-    logger.info(f"Resuming simulation from checkpoint: {checkpoint_file}")
+    logger.info(f"从 checkpoint 续算：{checkpoint_file}")
 
     # 后端组合校验（与 `solve steady/transient` 同一规则）
     validate_backend_options(backend, n_ranks, multi_gpu)
@@ -183,15 +183,15 @@ def resume(checkpoint_file: str, max_iter: int, backend: Optional[str],
         low_mach_precond=low_mach_precond,
     )
     solver._reset_turbulence_on_resume = bool(reset_turbulence)
-    logger.info(f"State restored from checkpoint (iter={iteration}), "
-                f"continuing for {max_iter} more iterations...")
+    logger.info(f"已从 checkpoint 恢复状态（第 {iteration} 步），"
+                f"再算 {max_iter} 步...")
     # 求解 + 中间 checkpoint + 收尾写出：与 Python API 共用（checkpoint_io/resume_run.py）
     result = continue_single_node(
         solver, iteration, metadata, checkpoint_file, max_iter=max_iter, dt=_resume_dt(dt, metadata, solver),
         tol=tol, checkpoint_interval=checkpoint_interval, phase_max_iter=phase_max_iter,
         residual_drop_threshold=residual_drop_threshold, output_dir=output_dir, force_history=force_history)
-    print(f"\n✅ Resumed simulation finished: total_iterations~={iteration + result.iterations}, "
-          f"Residual={result.final_residual:.6e}")
+    print(f"\n✅ 续算结束：累计约 {iteration + result.iterations} 步，"
+          f"残差 {result.final_residual:.6e}")
     # solver._reference_area 而非 CLI 参数：重建时两者都是 None 会自动估算并存到这个属性上
     _report_aerodynamic_coefficients(solver.host_view(), getattr(solver, "_reference_area", None))
 
@@ -261,8 +261,8 @@ def _resume_distributed(
 
     if is_root():
         logger.info(
-            f"[Distributed resume] State restored from checkpoint (iter={iteration}), "
-            f"continuing for {max_iter} more iterations..."
+            f"[分布式续算] 已从 checkpoint 恢复状态（第 {iteration} 步），"
+            f"再算 {max_iter} 步..."
         )
     resume_dt = _resume_dt(dt, metadata, solver)
     from autoflowcfd.cli.solve.distributed_build import finish_distributed
@@ -293,7 +293,7 @@ def status(backend: bool) -> None:
     """
     if backend:
         from autoflowcfd.core.gpu import backend_availability
-        click.echo(f"Available backends: {backend_availability()}")
+        click.echo(f"可用后端：{backend_availability()}")
         return
 
     def option(command, name):
@@ -302,7 +302,7 @@ def status(backend: bool) -> None:
     for label, time_option in (("steady", "time_scheme"), ("transient", "time_method")):
         command = solve.commands[label]
         order = option(command, "order").type
-        click.echo(f"solve {label}:")
+        click.echo(f"solve {label}：")
         click.echo(f"  阶数        P{order.min} ~ P{order.max}（>= 1 时从 P0 逐阶爬升，Order Continuation）")
         click.echo(f"  时间格式    {', '.join(option(command, time_option).type.choices)}")
         click.echo(f"  湍流模型    {', '.join(option(command, 'turbulence_model').type.choices)}")

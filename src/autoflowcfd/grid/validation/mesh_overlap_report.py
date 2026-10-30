@@ -56,22 +56,22 @@ class OverlapProximityReport:
 
     def summary(self) -> str:
         lines = [
-            "Cell Overlap / Proximity Check:",
-            f"  Faces checked: {self.n_faces_checked:,}  "
-            f"Candidate pairs tested: {self.n_candidate_pairs:,}  "
+            "单元重叠 / 贴近检查：",
+            f"  检查面数：{self.n_faces_checked:,}  "
+            f"测试候选对：{self.n_candidate_pairs:,}  "
             f"({self.elapsed_seconds:.2f}s)",
-            f"  Overlapping face pairs: {self.n_overlapping_pairs} "
-            f"({len(self.overlapping_cell_ids)} cells implicated)",
-            f"  Near-touching (not yet overlapping) face pairs: {self.n_close_pairs} "
-            f"({len(self.close_cell_ids)} cells implicated)"
-            + (f", min gap {self.min_gap_found:.3e} m" if self.min_gap_found is not None else ""),
+            f"  重叠面对：{self.n_overlapping_pairs} "
+            f"（涉及 {len(self.overlapping_cell_ids)} 个单元）",
+            f"  贴近（尚未重叠）面对：{self.n_close_pairs} "
+            f"（涉及 {len(self.close_cell_ids)} 个单元）"
+            + (f"，最小间隙 {self.min_gap_found:.3e} m" if self.min_gap_found is not None else ""),
         ]
         if self.overlap_examples:
             preview = ", ".join(f"({a},{b})" for a, b in self.overlap_examples[:10])
-            more = f" (+{len(self.overlap_examples) - 10} more)" if len(self.overlap_examples) > 10 else ""
-            lines.append(f"  Overlapping cell pairs (owner ids): {preview}{more}")
+            more = f"（另有 {len(self.overlap_examples) - 10} 对）" if len(self.overlap_examples) > 10 else ""
+            lines.append(f"  重叠单元对（owner 编号）：{preview}{more}")
         if self.close_examples:
             preview = ", ".join(f"({a},{b}, {d:.2e}m)" for a, b, d in self.close_examples[:10])
-            more = f" (+{len(self.close_examples) - 10} more)" if len(self.close_examples) > 10 else ""
-            lines.append(f"  Near-touching cell pairs: {preview}{more}")
+            more = f"（另有 {len(self.close_examples) - 10} 对）" if len(self.close_examples) > 10 else ""
+            lines.append(f"  贴近单元对：{preview}{more}")
         return "\n".join(lines)

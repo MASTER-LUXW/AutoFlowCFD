@@ -33,13 +33,13 @@ class _APIGridMixin:
         """
         from autoflowcfd.grid.nas_io.parser import NASParser
 
-        logger.info(f"Loading grid: {grid_file}")
+        logger.info(f"加载网格：{grid_file}")
         grid_data = NASParser(str(grid_file), encoding=encoding, units=units, bc_types=bc_types).parse()
         if validate:
             report = self.validate_grid(grid_data)
             if not report["passed"]:
                 logger.warning(f"面网格质量校验未通过：{report.get('summary', '')}")
-        logger.info(f"Grid loaded: {grid_data.node_count} nodes, {grid_data.cell_count} cells")
+        logger.info(f"网格已加载：{grid_data.node_count} 个节点，{grid_data.cell_count} 个单元")
         self.grid_data = grid_data
         return grid_data
 

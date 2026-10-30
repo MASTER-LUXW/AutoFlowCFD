@@ -84,7 +84,7 @@ def parse_cells_from_nas(
         eid_to_cell_idx[key] = cell_count
         cell_count += 1
         if cell_count % 10000 == 0:
-            logger.debug(f"Parsed {cell_count:,} cells...")
+            logger.debug(f"已解析 {cell_count:,} 个单元...")
 
     def _record_quad(eid: int, pid: int, n1: int, n2: int, n3: int, n4: int) -> bool:
         """将 CQUAD4 的 4 个节点拆成 2 个三角形 (n1,n2,n3) 和
@@ -244,19 +244,19 @@ def parse_cells_from_nas(
                         continue
 
                 except ValueError as e:
-                    logger.debug(f"Invalid node ID: {line_stripped} - {e}")
+                    logger.debug(f"节点号非法：{line_stripped}：{e}")
                     parse_errors += 1
                     _note(line_no, line_stripped)
                 except Exception as e:
-                    logger.debug(f"Error parsing element card: {line_stripped} - {e}")
+                    logger.debug(f"解析单元卡片出错：{line_stripped}：{e}")
                     parse_errors += 1
                     _note(line_no, line_stripped)
 
     except Exception as e:
-        raise NASParseError(f"Failed to read cells: {str(e)}") from e
+        raise NASParseError(f"读取单元失败：{str(e)}") from e
 
     if cell_count == 0:
-        logger.error("No valid CTRIA3/CQUAD4 cards found")
+        logger.error("没有有效的 CTRIA3 / CQUAD4 卡片")
         return CellArray(
             connectivity=np.array([], dtype=np.int32).reshape(0, 3),
             cell_type=np.array([], dtype=np.int32)
@@ -270,18 +270,18 @@ def parse_cells_from_nas(
             f"{skipped_lines}、引用不存在的节点 {skipped_cells}）：{detail}。大量悬空节点引用通常说明 GRID 段与元素段"
             f"不同步（节点按不同的编号范围 / 格式解析）")
     if quad_lines_parsed > 0:
-        logger.info(f"Split {quad_lines_parsed} CQUAD4 quads into {quad_lines_parsed * 2} triangles")
+        logger.info(f"已把 {quad_lines_parsed} 个 CQUAD4 四边形拆成 {quad_lines_parsed * 2} 个三角形")
     if duplicate_eids > 0:
         logger.warning(
-            f"{duplicate_eids} element cards reused an already-seen element ID; "
-            f"kept the last card's connectivity for each (Nastran convention) "
-            f"instead of creating a duplicate coincident triangle"
+            f"{duplicate_eids} 张单元卡片重复使用了已有单元号；"
+            f"按 Nastran 约定各保留最后一张的连接关系，"
+            f"不创建重合的重复三角形"
         )
 
     connectivity_array = np.array(connectivity_list, dtype=np.int32)
     cell_type_array = np.array(cell_types, dtype=np.int32)
     pid_array = np.array(cell_pids, dtype=np.int32)
 
-    logger.info(f"Successfully parsed {cell_count:,} cells")
+    logger.debug(f"成功解析 {cell_count:,} 个单元")
 
     return CellArray(connectivity=connectivity_array, cell_type=cell_type_array), pid_array

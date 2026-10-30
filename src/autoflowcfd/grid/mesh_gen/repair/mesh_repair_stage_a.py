@@ -35,7 +35,7 @@ def run_stage_a_repair(
     """
     from .mesh_repair import smooth_bad_cells
 
-    logger.info("Running Stage A: Quality-gated smoothing...")
+    logger.info("运行阶段 A：带质量门的光顺...")
 
     nodes_before_repair = merged_nodes
     merged_nodes, bad_mask, repair_actions = smooth_bad_cells(
@@ -48,8 +48,8 @@ def run_stage_a_repair(
 
     if mesh_changed_by_repair:
         n_moved = int(np.sum(~np.all(nodes_before_repair == merged_nodes, axis=1)))
-        logger.info(f"Stage A completed: moved {n_moved} nodes.")
+        logger.info(f"阶段 A 完成：移动 {n_moved} 个节点。")
     else:
-        logger.info("Stage A completed: no nodes moved.")
+        logger.info("阶段 A 完成：没有移动节点。")
 
     return merged_nodes, bad_mask, repair_actions

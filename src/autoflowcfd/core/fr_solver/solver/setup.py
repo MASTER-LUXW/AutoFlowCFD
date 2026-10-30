@@ -174,9 +174,9 @@ class _SolverSetupMixin:
         # **then 分支里**，所以关掉自适应 CFL（含全部 DUAL_TIME 运行）
         # 时它们一行都不打印——恰好复刻了它本该消除的那个问题。已移到
         # 分支外，与 CFL 档无关。
-        _av = ("enabled (entropy sensor, alpha=%g)" % self.artificial_viscosity_alpha
-               if self.artificial_viscosity_enabled else "disabled")
-        logger.info(f"Artificial viscosity: {_av}")
+        _av = ("开启（熵传感器，alpha=%g）" % self.artificial_viscosity_alpha
+               if self.artificial_viscosity_enabled else "关闭")
+        logger.info(f"人工粘性：{_av}")
 
         # DUAL_TIME 专用：物理时间层 n-1 的解（BDF2 时间导数项需要），
         # None 表示还没有跑过物理步（下一步会退化为 BDF1），见 step()

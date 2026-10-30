@@ -139,7 +139,7 @@ class GPUFRSolver(_GPUSolverResidualMixin, _GPUSolverTimeStepMixin, _GPUSolverSt
         self._sem_num_eddies = None if sem_num_eddies is None else int(sem_num_eddies)
         if not gpu_available:
             raise RuntimeError(
-                "CuPy is not available. Install with: pip install cupy-cuda12x"
+                "CuPy 不可用，请安装：pip install cupy-cuda12x"
             )
         # 合法模型名的唯一来源（`core/turbulence/registry.py`），GPU 与 CPU 支持同一组模型
         from autoflowcfd.core.turbulence.registry import require_supported
@@ -263,7 +263,7 @@ class GPUFRSolver(_GPUSolverResidualMixin, _GPUSolverTimeStepMixin, _GPUSolverSt
             with cp.cuda.Device(device_id):
                 self._iddes_h_max_gpu = cp.asarray(h_max_cpu)
                 self._iddes_h_wn_gpu = cp.asarray(h_wn_cpu)
-        logger.info(f"GPU turbulence model on device {device_id}: "
+        logger.info(f"GPU 湍流模型（设备 {device_id}）："
                     f"{describe_turbulence_models(turb_model_upper, models)}")
         print(f"   [OK] GPU {describe_turbulence_models(turb_model_upper, models)}")
 

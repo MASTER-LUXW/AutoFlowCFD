@@ -202,10 +202,10 @@ def split_sharp_corners(
 
     if n_skipped_irregular:
         logger.warning(
-            f"Sharp-corner splitting: {n_skipped_irregular} valence-3+ vertex/vertices "
-            f"had irregular local patch topology (not a simple closed fan) - left "
-            f"unsplit (falls back to the pre-split averaged-normal behaviour there) "
-            f"rather than risk an incorrectly-ordered connector"
+            f"尖角拆分：{n_skipped_irregular} 个价数不低于 3 的顶点"
+            f"局部面片拓扑不规则（不是简单闭合扇形），不拆分"
+            f"（这些点退回拆分前的平均法向）"
+            f"，避免连接面排序错误"
         )
 
     # --- 最终的（顶点，补丁）分组：force_single 顶点将其所有
@@ -235,8 +235,8 @@ def split_sharp_corners(
     n_split_vertices = int(np.sum(np.bincount(uk_vertex, minlength=n_nodes) > 1))
     if n_extra_copies:
         logger.info(
-            f"Sharp-corner splitting: {n_split_vertices} vertices split into "
-            f"{n_extra_copies} extra copies ({n_patches} smooth patches total)"
+            f"尖角拆分：{n_split_vertices} 个顶点拆出"
+            f" {n_extra_copies} 个副本（共 {n_patches} 个光滑面片）"
         )
 
     def lookup_copy(vertex_arr: np.ndarray, patch_arr: np.ndarray) -> np.ndarray:
@@ -293,8 +293,8 @@ def split_sharp_corners(
 
     if len(extra_faces):
         logger.info(
-            f"Sharp-corner splitting: added {len(extra_faces)} bevel/cap "
-            f"triangle(s) to keep the split surface watertight"
+            f"尖角拆分：加入 {len(extra_faces)} 个倒角 / 封口"
+            f"三角形，保持拆分后的面水密"
         )
 
     return new_nodes, topology_faces, real_face_mask, orig_of_node

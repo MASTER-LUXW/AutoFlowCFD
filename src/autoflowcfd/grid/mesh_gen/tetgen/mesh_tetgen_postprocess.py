@@ -30,7 +30,7 @@ def drop_degenerate_tets(nodes: np.ndarray, cells: np.ndarray, min_cell_size: fl
     keep = volumes > (min_cell_size ** 3) * DEGENERATE_VOLUME_FRACTION
     n_drop = int(np.count_nonzero(~keep))
     if n_drop:
-        logger.warning(f"{context}: removing {n_drop} degenerate tetrahedra")
+        logger.warning(f"{context}：移除 {n_drop} 个退化四面体")
     return cells[keep], volumes[keep]
 
 
@@ -92,8 +92,8 @@ def dedupe_coincident_points(
 
     new_faces = remap[faces]
     logger.warning(
-        f"Coincident-point fallback stitch: {n_points} -> {len(unique_points)} points "
-        f"({n_points - len(unique_points)} merged)"
+        f"重合点缝合：{n_points} -> {len(unique_points)} 个点"
+        f"（合并 {n_points - len(unique_points)} 个）"
     )
     return unique_points, new_faces, remap
 
@@ -329,7 +329,7 @@ def repair_nonmanifold_cells(nodes: np.ndarray, cells: np.ndarray) -> np.ndarray
 
     if n_removed:
         logger.warning(
-            f"Repaired {len(invalid_groups)} non-manifold faces by removing "
-            f"{n_removed} redundant overlapping tetrahedra"
+            f"已修复 {len(invalid_groups)} 个非流形面：移除"
+            f" {n_removed} 个多余的重叠四面体"
         )
     return keep

@@ -90,9 +90,9 @@ def is_cuda_aware_mpi() -> bool:
     if _cuda_aware_mpi_cache is None:
         _cuda_aware_mpi_cache = _check_cuda_aware_mpi()
         if _cuda_aware_mpi_cache:
-            logger.info("CUDA-aware MPI detected: GPU halo exchange enabled")
+            logger.info("检测到 CUDA-aware MPI：启用 GPU 直接 halo 交换")
         else:
-            logger.info("CUDA-aware MPI not available: using staging buffer halo exchange")
+            logger.info("没有 CUDA-aware MPI：halo 交换走主机中转缓冲")
     return _cuda_aware_mpi_cache
 
 
@@ -127,9 +127,9 @@ class GPUHaloExchange:
             device_id: GPU 设备 ID
         """
         if not gpu_available:
-            raise RuntimeError("CuPy required for GPU halo exchange")
+            raise RuntimeError("GPU halo 交换需要 CuPy")
         if not mpi_available():
-            raise RuntimeError("MPI required for halo exchange")
+            raise RuntimeError("halo 交换需要 MPI")
 
         cp = get_cupy()
         self.partition = partition
@@ -153,8 +153,8 @@ class GPUHaloExchange:
                                for r, c in partition.send_lists.items()}
 
         logger.debug(
-            f"GPU Halo exchange initialized: rank {partition.rank}, "
-            f"{partition.n_halo} halo cells, cuda_aware={self.cuda_aware}"
+            f"GPU halo 交换已初始化：rank {partition.rank}，"
+            f"{partition.n_halo} 个 halo 单元，cuda_aware={self.cuda_aware}"
         )
 
     def _buffers(self, cell_shape: tuple, dtype: np.dtype) -> tuple:

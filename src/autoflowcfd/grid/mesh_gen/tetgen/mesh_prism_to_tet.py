@@ -36,13 +36,13 @@ def orient_tetrahedra(nodes: np.ndarray, tets: np.ndarray) -> np.ndarray:
         tets[inverted, 2], tets[inverted, 3] = (
             tets[inverted, 3].copy(), tets[inverted, 2].copy()
         )
-        logger.info(f"Re-oriented {n_inv} inverted tetrahedra")
+        logger.info(f"已重定向 {n_inv} 个翻转的四面体")
 
     n_degen = int(np.count_nonzero(np.abs(det) < 1e-20))
     if n_degen:
         logger.warning(
-            f"{n_degen} degenerate (zero-volume) tetrahedra detected; these "
-            f"cannot be fixed by re-orientation and indicate collapsed layers"
+            f"检测到 {n_degen} 个退化（零体积）四面体；"
+            f"重定向修不了，说明有塌缩的层"
         )
 
     return tets
@@ -89,12 +89,12 @@ def convert_layers_to_prisms(
     n_base_faces = len(base_faces)
 
     if n_layers < 2:
-        raise ValueError("Need at least 2 layers to create volume")
+        raise ValueError("至少需要 2 层才能形成体")
 
     n_total_nodes = len(all_nodes)
     nodes_per_layer = n_total_nodes // n_layers
 
-    logger.info(f"Converting {n_layers-1} layer pairs to {n_base_faces} boundary-layer prism(s) each...")
+    logger.info(f"把 {n_layers-1} 对层转换为棱柱，每对 {n_base_faces} 个...")
 
     sorted_base = np.sort(base_faces, axis=1)  # (n_faces, 3) -> v0<v1<v2，每层相同
 
@@ -125,11 +125,11 @@ def convert_layers_to_prisms(
     n_dropped = int(np.count_nonzero(drop))
     if n_dropped:
         logger.info(
-            f"Dropped {n_dropped} fully-collapsed prisms (volume < "
-            f"{degenerate_threshold:.3e} m^3, an entire base face stalled)"
+            f"丢弃 {n_dropped} 个完全塌缩的棱柱（体积 < "
+            f"{degenerate_threshold:.3e} m^3，整个底面停止推进）"
         )
         keep = ~drop
         prisms = prisms[keep]
 
-    logger.info(f"Total prisms generated: {len(prisms)}")
+    logger.info(f"共生成棱柱：{len(prisms)}")
     return prisms

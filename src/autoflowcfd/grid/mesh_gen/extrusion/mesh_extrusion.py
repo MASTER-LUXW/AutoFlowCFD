@@ -128,15 +128,15 @@ def extrude_layers(
     effective_max_thickness = max_cell_size * 0.5 if max_cell_size else np.inf
 
     logger.info(
-        f"BL extrusion: {bl_layers} layers, growth_rate={bl_growth_rate}, "
-        f"max adjacent volume ratio={MAX_ADJACENT_VOLUME_RATIO:.1f}x\n"
-        f"  Max manual thickness: {effective_max_thickness:.4f}m\n"
-        f"  Initial thickness: {base_thickness:.6f}m"
+        f"边界层挤出：{bl_layers} 层，增长率 {bl_growth_rate}，"
+        f"相邻体积比上限 {MAX_ADJACENT_VOLUME_RATIO:.1f} 倍\n"
+        f"  手动厚度上限：{effective_max_thickness:.4f}m\n"
+        f"  初始厚度：{base_thickness:.6f}m"
     )
 
     # 防止退化输入
     if growth_rate <= 1.0:
-        raise ValueError(f"growth_rate must be > 1.0, got {growth_rate}")
+        raise ValueError(f"growth_rate 必须大于 1.0，实际 {growth_rate}")
 
     n_nodes = len(surface_nodes)
     current_nodes = surface_nodes.copy()
@@ -161,14 +161,14 @@ def extrude_layers(
     remaining_budget = np.minimum(remaining_budget, vertex_corner_limit)
     n_limited = int(np.sum(np.isfinite(remaining_budget)))
     if n_limited:
-        logger.info(f"Local BL thickness limiting active for {n_limited} nodes")
+        logger.info(f"局部边界层厚度限制生效：{n_limited} 个节点")
 
     for layer_idx in range(_MAX_SAFETY_LAYERS):
         # 检查是否已到达域边界
         if check_reached_boundary(current_nodes, bounding_box):
             logger.info(
-                f"Reached domain boundary at layer {layer_idx + 1}, "
-                f"stopping extrusion (generated {n_layers_generated} layers)"
+                f"第 {layer_idx + 1} 层到达计算域边界，"
+                f"停止挤出（已生成 {n_layers_generated} 层）"
             )
             break
 
@@ -176,9 +176,9 @@ def extrude_layers(
         # 由核心 tetgen 填充（见本函数自己的文档字符串）。
         if n_layers_generated == bl_layers:
             logger.info(
-                f"Reached bl_layers={bl_layers}, stopping extrusion "
-                f"(cumulative thickness={current_thickness:.6f}m) - remaining "
-                f"volume filled directly by the core tetgen fill"
+                f"已达 bl_layers={bl_layers}，停止挤出"
+                f"（累计厚度 {current_thickness:.6f}m），其余"
+                f"体积由核心区 tetgen 直接填充"
             )
             break
 
@@ -189,14 +189,14 @@ def extrude_layers(
 
         # 附加停止条件：ANSA 风格最大厚度上限
         if next_cumulative_thickness > effective_max_thickness:
-            logger.info(f"Reached ANSA-style max thickness ({effective_max_thickness:.4f}m). "
-                        "Stopping manual extrusion.")
+            logger.info(f"已达 ANSA 式厚度上限（{effective_max_thickness:.4f}m），"
+                        "停止手动挤出。")
             break
 
         # 本层的实际位移
         layer_thickness = next_cumulative_thickness - current_thickness
         if layer_thickness <= 1e-12:
-            logger.info(f"Layer thickness too small ({layer_thickness:.6e}m), stopping.")
+            logger.info(f"层厚太小（{layer_thickness:.6e}m），停止。")
             break
 
         # 见 MAX_ADJACENT_VOLUME_RATIO 自己的注释。
@@ -204,9 +204,9 @@ def extrude_layers(
             max_layer_thickness = previous_layer_thickness * MAX_ADJACENT_VOLUME_RATIO
             if layer_thickness > max_layer_thickness:
                 logger.info(
-                    f"Layer {layer_idx + 1}: capped thickness {layer_thickness:.6f}m -> "
-                    f"{max_layer_thickness:.6f}m to keep the adjacent-cell volume ratio "
-                    f"at or below {MAX_ADJACENT_VOLUME_RATIO:.1f}x the previous layer"
+                    f"第 {layer_idx + 1} 层：厚度从 {layer_thickness:.6f}m 限到 "
+                    f"{max_layer_thickness:.6f}m，使相邻单元体积比"
+                    f"不超过上一层的 {MAX_ADJACENT_VOLUME_RATIO:.1f} 倍"
                 )
                 layer_thickness = max_layer_thickness
                 next_cumulative_thickness = current_thickness + layer_thickness
@@ -232,9 +232,9 @@ def extrude_layers(
         )
         if len(frozen_now):
             logger.warning(
-                f"Layer {layer_idx + 1}: locally froze {len(frozen_now)} node(s) "
-                f"where the advancing front would self-intersect; "
-                f"extrusion continues elsewhere"
+                f"第 {layer_idx + 1} 层：局部冻结 {len(frozen_now)} 个节点"
+                f"（推进阵面会自相交）；"
+                f"其余位置继续挤出"
             )
 
         all_layer_nodes.append(new_nodes)
@@ -244,9 +244,9 @@ def extrude_layers(
         n_layers_generated += 1
 
     logger.info(
-        f"Extrusion completed: {n_layers_generated} layers generated, "
-        f"total nodes: {len(all_layer_nodes) * n_nodes}, "
-        f"final cumulative height: {current_thickness:.4f}m"
+        f"挤出完成：生成 {n_layers_generated} 层，"
+        f"总节点 {len(all_layer_nodes) * n_nodes}，"
+        f"最终累计高度 {current_thickness:.4f}m"
     )
 
     # 返回连接的节点和层连接。

@@ -35,7 +35,7 @@ def _simplex_edges(dim: int) -> List[Tuple[int, int]]:
         return [(0, 1), (1, 2), (2, 0)]
     if dim == 3:
         return [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)]
-    raise ValueError(f"Unsupported simplex dim={dim}")
+    raise ValueError(f"不支持的单纯形维数 dim={dim}")
 
 
 def _simplex_multi_indices(dim: int, order: int) -> List[Tuple[int, ...]]:

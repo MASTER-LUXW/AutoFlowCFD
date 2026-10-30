@@ -42,7 +42,7 @@ def build_single_node_solver(backend: str, mesh, volume_data, *, gpu_device=None
     if backend == "auto":
         # 配置层 `backend: auto`（`SolverConfig` 默认值）：有可用 GPU 用单 GPU，否则 CPU
         backend = resolve_backend_name(backend)
-        print(f"   Backend auto -> {backend}")
+        print(f"   自动选择后端：{backend}")
     if backend == "cpu":
         from autoflowcfd.core.fr_solver import FRSolver
 

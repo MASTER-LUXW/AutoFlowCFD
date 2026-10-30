@@ -43,14 +43,14 @@ class NodeArray:
         # 检查形状一致性
         if not (self.x.shape == self.y.shape == self.z.shape):
             raise ValueError(
-                f"Node coordinates shape mismatch: "
+                f"节点坐标形状不一致："
                 f"x={self.x.shape}, y={self.y.shape}, z={self.z.shape}"
             )
 
         # 检查 dtype（必须为 float64 以保证数值稳定性）
         if not (self.x.dtype == self.y.dtype == self.z.dtype == np.float64):
             raise ValueError(
-                f"Node coordinates must be float64, got: "
+                f"节点坐标必须是 float64，实际："
                 f"x={self.x.dtype}, y={self.y.dtype}, z={self.z.dtype}"
             )
 
@@ -60,7 +60,7 @@ class NodeArray:
             self.y = np.ascontiguousarray(self.y)
             self.z = np.ascontiguousarray(self.z)
 
-        logger.debug(f"NodeArray initialized with {self.count} nodes")
+        logger.debug(f"NodeArray 已初始化：{self.count} 个节点")
 
     @property
     def count(self) -> int:

@@ -107,7 +107,7 @@ def export_highorder_vtk(
         vals = np.concatenate(data[n])
         grid.point_data[_LABELS[n]] = vals[:, 0] if vals.shape[1] == 1 else vals
     grid.save(str(output_path), binary=binary)
-    logger.success(f"High-order VTK Lagrange cells exported: {output_path}")
+    logger.success(f"高阶 VTK Lagrange 单元已导出：{output_path}")
     return output_path
 
 

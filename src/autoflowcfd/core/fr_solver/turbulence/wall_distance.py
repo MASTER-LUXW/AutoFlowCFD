@@ -31,10 +31,10 @@ def apply_wall_distance_source(solver, source: WallDistanceSource) -> None:
     solver._wall_distance_source = source
     apply_wall_distance_to_model(solver)
     logger.info(
-        f"Wall distance ({source.n_wall_faces} wall triangles, exact) mapped to SPs for "
-        f"P{getattr(solver, 'current_order', '?')}: "
-        f"shape={solver.wall_distance.shape}, min={solver.wall_distance.min():.6e}, "
-        f"max={solver.wall_distance.max():.6e}")
+        f"壁面距离（{source.n_wall_faces} 个壁面三角形，精确）已映射到解点，"
+        f"P{getattr(solver, 'current_order', '?')}："
+        f"形状 {solver.wall_distance.shape}，最小 {solver.wall_distance.min():.6e}，"
+        f"最大 {solver.wall_distance.max():.6e}")
 
 
 def apply_wall_distance_to_model(solver) -> None:

@@ -63,8 +63,8 @@ def run_order_continuation(solver: Any, max_iter: int, dt: float, tol: float,
         if solver.current_order != 0:
             solver._interpolate_to_new_order(0)
     if report:
-        print("\n=== Order Continuation Strategy ===")
-        print(f"Starting from P{solver.current_order}, targeting P{original_order}")
+        print("\n=== 逐阶升阶（Order Continuation）===")
+        print(f"从 P{solver.current_order} 起步，目标 P{original_order}")
 
     starting_order = solver.current_order
     orders = list(range(starting_order, original_order + 1))
@@ -79,7 +79,7 @@ def run_order_continuation(solver: Any, max_iter: int, dt: float, tol: float,
                     print(f"[INFO] 总步数 {max_iter} 已用完，停在 P{solver.current_order}（未升到 P{target_p}）")
                 break
             if report:
-                print(f"\n--- Phase: P{target_p} ---")
+                print(f"\n--- 阶段：P{target_p} ---")
             if target_p != solver.current_order:
                 solver._interpolate_to_new_order(target_p)
                 solver._limit_prolongated_state()
@@ -136,7 +136,7 @@ def run_order_continuation(solver: Any, max_iter: int, dt: float, tol: float,
                 record_step(solver, res)
                 phase_gate.observe(solver, res)
                 initial_residual = update_phase_baseline(solver, res, initial_residual, report,
-                                                         f"P{target_p} Iter {i + 1}")
+                                                         f"P{target_p} 第 {i + 1} 步")
                 solver._phase_initial_residual = initial_residual     # 写入 checkpoint，供 resume 续接
                 solver._phase_iterations = i + 1
                 if report:
@@ -160,14 +160,14 @@ def run_order_continuation(solver: Any, max_iter: int, dt: float, tol: float,
                 if (not is_final_stage and i >= MIN_ITER_BEFORE_TRANSITION and initial_residual > 0
                         and phase_gate.reached(solver, res, initial_residual, residual_drop_threshold)):
                     if report:
-                        print(f"[OK] P{target_p} advancing to next order at iter {i + 1}（要求 "
+                        print(f"[OK] P{target_p} 在第 {i + 1} 步升阶（要求下降 "
                               f"{residual_drop_threshold:.0e}x 或舍入误差："
                               f"{phase_gate.describe(solver, res, initial_residual)}）")
                     break
 
             if is_final_stage and converged:
                 if report:
-                    print(f"\n[OK] Order Continuation completed: Final P{original_order} converged")
+                    print(f"\n[OK] 逐阶升阶完成：最终阶 P{original_order} 已收敛")
                     report_pseudo_time_summary(solver, total_iter)
                 return SolverResult(converged=True, iterations=total_iter, final_residual=final_residual)
 

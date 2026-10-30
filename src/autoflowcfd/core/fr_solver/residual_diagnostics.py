@@ -224,7 +224,7 @@ def check_residual_finite(res, iteration: int, order=None,
     tag = "" if order is None else f"P{order} "
     lf = "（无）" if last_finite is None else f"{last_finite:.6e}"
     raise SolverDivergedError(
-        f"{tag}Iter {iteration}: 残差为 {res} —— 求解已发散，立刻中止。\n"
+        f"{tag}第 {iteration} 步：残差为 {res} —— 求解已发散，立刻中止。\n"
         f"  上一个有限残差 = {lf}\n"
         f"  本步之后不再迭代、不再写 checkpoint（避免用 NaN 覆盖已有的\n"
         f"  正常 checkpoint 与 final_state）。\n"

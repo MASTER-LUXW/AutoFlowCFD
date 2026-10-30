@@ -222,7 +222,7 @@ def build_face_connectivity(
 
     node_arr = NodeArray.from_array(nodes)
 
-    logger.info(f"Building FR face connectivity: {n_prism} prisms, {n_tet} tets...")
+    logger.info(f"构建 FR 面连接关系：{n_prism} 棱柱，{n_tet} 四面体...")
     face_data = FaceExtractor.extract_faces_mixed(prism_conn, tet_conn, node_arr, strict=True)
 
     n_faces = face_data.count
@@ -261,8 +261,8 @@ def build_face_connectivity(
     is_boundary = neighbor_ids < 0
 
     logger.info(
-        f"FR face connectivity built: {n_faces} faces "
-        f"({np.sum(~is_boundary)} interior, {np.sum(is_boundary)} boundary)"
+        f"FR 面连接关系已构建：{n_faces} 个面"
+        f"（内部 {np.sum(~is_boundary)}，边界 {np.sum(is_boundary)}）"
     )
 
     return FRFaceConnectivity(

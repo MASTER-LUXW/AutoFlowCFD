@@ -219,7 +219,7 @@ def build_boundary_ghost_provider(mesh, ops, physics: BoundaryPhysics,
         code_to_config[code] = config
 
     logger.info(
-        f"Boundary conditions configured for {len(name_to_code)} group(s): "
+        f"已配置 {len(name_to_code)} 个边界组的边界条件："
         f"{[(name, code_to_config[code]['type']) for name, code in name_to_code.items() if code in code_to_config]}"
     )
 

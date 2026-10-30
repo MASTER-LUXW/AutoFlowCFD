@@ -50,7 +50,7 @@ def format_step_line(solver, order: int, iteration: int, res: float, initial_res
         order: 本阶段阶数；iteration: 本阶段内步号（1 起）；n_steps: 本次求解累计步数（伪时间预算用）。
     """
     drop = initial_res / max(res, 1e-30)
-    msg = f"P{order} Iter {iteration}: Residual = {res:.6e} | Drop: {drop:.1f}x | Time: {elapsed:.2f}s"
+    msg = f"P{order} 第 {iteration} 步：残差 = {res:.6e} | 下降 {drop:.1f} 倍 | 耗时 {elapsed:.2f}s"
     ctrl = getattr(solver, "_cfl_controller", None)
     if ctrl is not None:
         msg += f" | CFL={ctrl.cfl_number:.3f}"
@@ -248,9 +248,9 @@ class SolveLoopMixin:
 
         report = is_root()
         if report:
-            logger_msg = f"Starting solve loop with {self.time_integrator.scheme.value}"
+            logger_msg = f"开始求解循环：{self.time_integrator.scheme.value}"
             if self.turb_model_name != "NONE":
-                logger_msg += f", turbulence={self.turb_model_name}"
+                logger_msg += f"，湍流模型 {self.turb_model_name}"
             print(logger_msg)
 
         # Order Continuation: 从低阶开始逐步提升精度
@@ -305,7 +305,7 @@ class SolveLoopMixin:
 
                 record_step(self, res)
                 phase_gate.observe(self, res)
-                initial_res = update_phase_baseline(self, res, initial_res, report, f"P{self.order} Iter {i + 1}")
+                initial_res = update_phase_baseline(self, res, initial_res, report, f"P{self.order} 第 {i + 1} 步")
                 self._phase_initial_residual = initial_res
                 self._phase_iterations = i + 1
 

@@ -46,9 +46,9 @@ class _MultiGPUSetupMixin:
         """环境校验、rank 与阶数、来流与决定物理解的参数、壁面模型、GPU 设备与数组管理器；湍流模型对象与壁距等
         几何量先置空。"""
         if not gpu_available:
-            raise RuntimeError("CuPy required for multi-GPU solver")
+            raise RuntimeError("多 GPU 求解器需要 CuPy")
         if not mpi_available(require=True):
-            raise RuntimeError("MPI required for distributed solver")
+            raise RuntimeError("分布式求解器需要 MPI")
         cp = get_cupy()
 
         self.rank = rank if rank is not None else get_rank()
@@ -81,7 +81,7 @@ class _MultiGPUSetupMixin:
             device_id = self.rank % cp.cuda.runtime.getDeviceCount()
         self.device_id = device_id
         with cp.cuda.Device(device_id):
-            logger.info(f"Rank {self.rank} using GPU device {device_id}")
+            logger.info(f"Rank {self.rank} 使用 GPU 设备 {device_id}")
         self.array_mgr = GPUArrayManager(device_id=device_id)
 
     def _setup_partition_and_geometry(self, mesh, ops, n_ranks: int) -> None:

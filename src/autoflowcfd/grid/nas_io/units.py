@@ -26,11 +26,11 @@ def resolve_units(units: str, raw_extent: float, source: str = "") -> Tuple[str,
         ValueError: units 不是 'mm' / 'm' / 'auto'
     """
     if units not in UNITS_CHOICES:
-        raise ValueError(f"units must be one of {UNITS_CHOICES}, got {units!r}")
+        raise ValueError(f"units 必须是 {UNITS_CHOICES} 之一，实际 {units!r}")
     resolved = units
     if units == "auto":
         resolved = "mm" if raw_extent > AUTO_UNITS_MM_THRESHOLD else "m"
-        logger.info(f"{source} units='auto': raw bounding-box max extent={raw_extent:.4g} "
+        logger.info(f"{source} units='auto'：包围盒最大边长（原始值）{raw_extent:.4g} "
                     f"{'>' if resolved == 'mm' else '<='} {AUTO_UNITS_MM_THRESHOLD:g} -> {resolved}")
     scale = SCALE_TO_METERS[resolved]
     extent_m = raw_extent * scale

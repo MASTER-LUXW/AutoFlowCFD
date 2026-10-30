@@ -51,9 +51,9 @@ def compute_prism_aware_overlap_bad_tet_mask(
     mask[tet_ids] = True
 
     logger.warning(
-        f"Prism-aware overlap check: {len(tet_ids)} core tet cell(s) physically "
-        f"overlap a BL prism or another tet across the full mixed mesh - "
-        f"invisible to the tet-only overlap check, added to the repair target set"
+        f"含棱柱的重叠检查：{len(tet_ids)} 个核心区四面体"
+        f"在完整混合网格上与边界层棱柱或其他四面体物理重叠，"
+        f"只查四面体的重叠检查看不到，已加入修复目标"
     )
     return mask
 

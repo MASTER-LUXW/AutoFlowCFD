@@ -67,8 +67,8 @@ def estimate_steinerleft(
     extra_tets = n_extra_regions * 200_000
 
     logger.info(
-        f"Steiner-point budget estimate: ~{estimated_tets:,.0f} domain-wide target-sized tets"
-        + (f" + {n_extra_regions} local repair region(s) x 200,000" if n_extra_regions else "")
+        f"Steiner 点预算估计：全域约 {estimated_tets:,.0f} 个目标尺寸四面体"
+        + (f" + {n_extra_regions} 个局部修复区 x 200,000" if n_extra_regions else "")
     )
     return int(np.clip((estimated_tets + extra_tets) * 3.0, 300_000, 20_000_000))
 
@@ -151,7 +151,7 @@ def generate_core_background_points(
     dist, _ = tree.query(candidates, k=1, workers=-1)
     candidates = candidates[dist >= clearance]
     if len(candidates) == 0:
-        logger.info("Core background-point seeding: 0 candidates cleared the PLC-clearance filter")
+        logger.info("核心区背景点播种：没有候选点通过 PLC 间距过滤")
         return np.empty((0, 3), dtype=np.float64)
 
     v0 = plc_points[plc_faces[:, 0]]
@@ -163,7 +163,7 @@ def generate_core_background_points(
 
     result = candidates[inside_mask].astype(np.float64)
     logger.info(
-        f"Core background-point seeding: {len(result)}/{len(candidates)} inside-domain "
-        f"candidates kept (grid spacing={spacing:.3f}m, clearance={clearance:.3f}m)"
+        f"核心区背景点播种：保留域内候选点 {len(result)}/{len(candidates)} 个"
+        f"（网格间距 {spacing:.3f}m，间距下限 {clearance:.3f}m）"
     )
     return result

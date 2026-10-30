@@ -66,7 +66,7 @@ def pair_periodic_boundary_faces(
     translation = np.asarray(translation, dtype=np.float64)
     translation_norm = float(np.linalg.norm(translation))
     if translation_norm < 1e-300:
-        raise ValueError(f"Periodic translation vector must be nonzero, got {translation.tolist()}")
+        raise ValueError(f"周期平移向量不能为零，实际 {translation.tolist()}")
     translation_dir = translation / translation_norm
 
     from .face_connectivity_boundary_tags import face_group_codes
@@ -83,10 +83,10 @@ def pair_periodic_boundary_faces(
         off = np.flatnonzero(align < normal_align_parallel)
         if off.size:
             raise FaceTopologyError(
-                f"Periodic group '{group_name}': {off.size} face(s) have a normal not parallel to the translation "
-                f"direction {translation_dir.tolist()} (|cos θ| values: "
-                f"{sorted(np.round(align[off], 4).tolist())[:10]}) - the periodic boundary plane is not "
-                f"flat/perpendicular to the translation vector.")
+                f"周期组 '{group_name}'：{off.size} 个面的法向与平移方向 "
+                f"{translation_dir.tolist()} 不平行（|cos θ|："
+                f"{sorted(np.round(align[off], 4).tolist())[:10]}）：周期边界面"
+                f"不是平面或不垂直于平移向量。")
         return idx
 
     idx_a = _on_periodic_plane(boundary_idx[codes == 0], group_a)
@@ -94,9 +94,9 @@ def pair_periodic_boundary_faces(
 
     if len(idx_a) != len(idx_b):
         raise FaceTopologyError(
-            f"Periodic pairing '{group_a}'<->'{group_b}' face count mismatch: "
-            f"{len(idx_a)} vs {len(idx_b)} - mesh is not conforming across the "
-            f"periodic planes (must have matching face tessellation on both sides)."
+            f"周期配对 '{group_a}'<->'{group_b}' 面数不一致："
+            f"{len(idx_a)} 对 {len(idx_b)}：网格在两个周期面之间"
+            f"不协调（两侧的面划分必须一一对应）。"
         )
 
     tol = tol_scale * max(float(np.linalg.norm(translation)), 1.0)
@@ -107,10 +107,10 @@ def pair_periodic_boundary_faces(
     if len(set(match_in_b.tolist())) != len(idx_b) or np.any(dist > tol):
         bad = np.flatnonzero(dist > tol)
         raise FaceTopologyError(
-            f"Periodic pairing '{group_a}'<->'{group_b}' failed to geometrically "
-            f"match every face within tolerance {tol:.3e} (translation={translation.tolist()}): "
-            f"{len(bad)}/{len(idx_a)} faces unmatched or duplicated. Mesh tessellation must be "
-            f"identical (node-for-node congruent up to the translation) on both periodic planes."
+            f"周期配对 '{group_a}'<->'{group_b}' 几何匹配失败："
+            f"容差 {tol:.3e}（平移 {translation.tolist()}）内，"
+            f"{len(bad)}/{len(idx_a)} 个面未匹配或重复。两个周期面上的"
+            f"网格划分必须相同（平移后节点逐一重合）。"
         )
 
     faces_b_matched = idx_b[match_in_b]
@@ -131,8 +131,8 @@ def pair_periodic_boundary_faces(
     keep_mask[faces_b_matched] = False
 
     logger.info(
-        f"Paired {len(idx_a)} periodic boundary faces ('{group_a}' <-> '{group_b}', "
-        f"translation={translation.tolist()}) into interior faces."
+        f"已把 {len(idx_a)} 个周期边界面（'{group_a}' <-> '{group_b}'，"
+        f"平移 {translation.tolist()}）配对为内部面。"
     )
 
     return FRFaceConnectivity(
@@ -184,28 +184,28 @@ def apply_periodic_pairing_from_boundary_map(face_conn: FRFaceConnectivity, boun
         translation = params.get("translation")
         if paired_with is None or translation is None:
             raise ValueError(
-                f"Boundary group '{name}' has bc_type=PERIODIC but is missing "
-                f"'paired_with'/'translation' in its parameters - periodic groups "
-                f"must specify both (see apply_periodic_pairing_from_boundary_map docs)."
+                f"边界组 '{name}' 的 bc_type=PERIODIC，但参数里缺少 "
+                f"'paired_with' / 'translation'：周期组"
+                f"必须同时给出（见 apply_periodic_pairing_from_boundary_map 文档）。"
             )
         if paired_with not in boundary_map.bc_types or boundary_map.bc_types[paired_with] != "PERIODIC":
             raise ValueError(
-                f"Boundary group '{name}' is paired with '{paired_with}', but that group "
-                f"either does not exist or is not itself tagged bc_type=PERIODIC."
+                f"边界组 '{name}' 配对到 '{paired_with}'，但该组"
+                f"不存在或自身不是 bc_type=PERIODIC。"
             )
         other_params = boundary_map.get_parameters(paired_with)
         if other_params.get("paired_with") not in (None, name):
             raise ValueError(
-                f"Periodic pairing mismatch: '{name}' points to '{paired_with}', but "
-                f"'{paired_with}' points to '{other_params.get('paired_with')}' instead of back to '{name}'."
+                f"周期配对不一致：'{name}' 指向 '{paired_with}'，但 "
+                f"'{paired_with}' 指向 '{other_params.get('paired_with')}' 而不是回到 '{name}'。"
             )
         other_translation = other_params.get("translation")
         if other_translation is not None and not np.allclose(
             np.asarray(other_translation, dtype=np.float64), -np.asarray(translation, dtype=np.float64)
         ):
             raise ValueError(
-                f"Periodic pairing translation mismatch between '{name}' ({translation}) "
-                f"and '{paired_with}' ({other_translation}) - they must be exact opposites."
+                f"周期配对的平移量不一致：'{name}'（{translation}）与 "
+                f"'{paired_with}'（{other_translation}）必须严格相反。"
             )
 
         face_conn = pair_periodic_boundary_faces(

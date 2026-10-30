@@ -46,8 +46,8 @@ def compute_inviscid_residual_fv_p0(
     n_cells = mesh.n_cells
     if mesh.cell_volumes is None:
         raise RuntimeError(
-            "mesh.cell_volumes not available - required for the P0 finite-volume residual path "
-            "(should have been computed once in load_from_volume_mesh at the mesh's target order)."
+            "缺少 mesh.cell_volumes：P0 有限体积残差路径需要它"
+            "（本应在 load_from_volume_mesh 里按网格目标阶数算好一次）。"
         )
     cell_volumes = mesh.cell_volumes
 

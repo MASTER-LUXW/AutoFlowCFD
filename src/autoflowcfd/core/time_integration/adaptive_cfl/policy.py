@@ -90,10 +90,10 @@ def build_cfl_policy(time_scheme, adaptive: bool = True, cfl_start=None,
 def describe_cfl_policy(controller, fixed_cfl_number) -> str:
     """启动日志用的一行描述（影响数值的开关必须在日志里可见）。"""
     if controller is not None:
-        law = "SER" if isinstance(controller, SERCFLController) else "explicit"
-        return (f"Adaptive CFL: enabled [{law}] (start={controller.cfl_start}, "
-                f"max={controller.cfl_max}, min={controller.cfl_min})")
-    return f"Adaptive CFL: disabled (fixed CFL = {fixed_cfl_number:g})"
+        law = "SER" if isinstance(controller, SERCFLController) else "显式"
+        return (f"自适应 CFL：开启 [{law}]（起始 {controller.cfl_start}，"
+                f"上限 {controller.cfl_max}，下限 {controller.cfl_min}）")
+    return f"自适应 CFL：关闭（固定 CFL = {fixed_cfl_number:g}）"
 
 
 def current_cfl_number(solver) -> float:

@@ -87,7 +87,7 @@ class CheckpointManager:
 
         self._ensure_checkpoint_dir()
         ckpt_path = self.checkpoint_dir / f"checkpoint_iter_{iteration:06d}.h5"
-        logger.debug(f"Saving checkpoint: {ckpt_path}")
+        logger.debug(f"保存 checkpoint：{ckpt_path}")
 
         tmp_path = ckpt_path.with_name(ckpt_path.name + ".tmp")
         try:
@@ -98,7 +98,7 @@ class CheckpointManager:
             raise
 
         if not self.quiet:
-            logger.info(f"Checkpoint saved: {ckpt_path} ({iteration} iterations)")
+            logger.info(f"checkpoint 已保存：{ckpt_path}（第 {iteration} 步）")
         return str(ckpt_path)
 
     @staticmethod

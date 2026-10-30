@@ -39,7 +39,7 @@ class GPUFlatFaceGeometry:
         """
         cp = get_cupy()
         if cp is None:
-            raise RuntimeError("CuPy is not available")
+            raise RuntimeError("CuPy 不可用")
 
         with cp.cuda.Device(device_id):
             self.n_faces = flat_face.n_faces
@@ -141,8 +141,8 @@ class GPUFlatFaceGeometry:
                     self.color_face_indices.append(cp.array([], dtype=np.int32))
 
         logger.info(
-            f"GPU face geometry uploaded: {self.n_faces} faces, "
-            f"{self.n_colors} colors"
+            f"面几何已上传 GPU：{self.n_faces} 个面，"
+            f"{self.n_colors} 种颜色"
         )
 
 

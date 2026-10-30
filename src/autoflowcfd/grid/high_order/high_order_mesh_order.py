@@ -180,9 +180,9 @@ def set_order(mesh: "HighOrderMesh", order: int) -> None:
         if mesh.face_connectivity is not None:
             from autoflowcfd.fr.face_flux_points.merge import build_face_flux_points
 
-            logger.info(f"Order continuation: building Flux Points geometry for P{order}...")
+            logger.info(f"逐阶升阶：构建 P{order} 的通量点几何...")
             mesh.face_flux_points = build_face_flux_points(mesh.face_connectivity, mesh)
-            logger.info(f"Order continuation: Flux Points geometry built for P{order}")
+            logger.info(f"逐阶升阶：P{order} 的通量点几何已构建")
 
         cache_active_order(mesh)
         return

@@ -106,7 +106,7 @@ def transient(input_file: str, backend: str, order: int, time_method: str,
     from autoflowcfd.core.mpi import is_root
 
     if is_root():
-        print("=== Starting Transient FR Simulation ===")
+        print("=== 开始瞬态 FR 计算 ===")
     from autoflowcfd.cli.solve.mesh_loader import prepare_solver_input
     from autoflowcfd.grid.nas_io.boundary_types import parse_bc_type_options
     input_file, surface_mesh = prepare_solver_input(input_file, surface_mesh, units, output_dir,

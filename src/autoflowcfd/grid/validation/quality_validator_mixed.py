@@ -70,7 +70,7 @@ def validate_mixed_mesh(
     n_tet = len(tet_conn)
     n_cells = n_prism + n_tet
 
-    logger.info(f"Validating mesh quality: {n_prism} prism + {n_tet} tetrahedron cells...")
+    logger.info(f"校验网格质量：{n_prism} 棱柱 + {n_tet} 四面体...")
 
     report = MeshQualityReport(n_cells=n_cells, n_nodes=len(nodes))
 

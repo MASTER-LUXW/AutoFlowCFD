@@ -174,9 +174,9 @@ def distributed_periodic_checkpoint_callback(interval: int, output_dir: str, inp
                 output_dir, iteration, input_file, solver.current_order, turbulence_model,
                 target_order=solver.order, surface_mesh=surface_mesh)
             if saved_path and is_root():
-                print(f"   [Checkpoint] iter {iteration} saved: {saved_path}")
+                print(f"   [Checkpoint] 第 {iteration} 步已保存：{saved_path}")
         except Exception as e:
             if is_root():
-                print(f"   [Checkpoint] Warning: save failed at iter {iteration}: {e}")
+                print(f"   [Checkpoint] 警告：第 {iteration} 步保存失败：{e}")
 
     return callback

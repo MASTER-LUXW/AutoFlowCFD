@@ -181,5 +181,5 @@ def _write_results_on_root(solver, output_dir: str, U_global, n_global: int, n_r
             'n_ranks': n_ranks,
         }, f)
 
-    print(f"✅ Distributed results saved to: {output_dir}")
-    print(f"   - Final state: {state_path} ({n_global} global cells)")
+    print(f"✅ 分布式结果已保存到：{output_dir}")
+    print(f"   - 最终状态：{state_path}（全局 {n_global} 个单元）")

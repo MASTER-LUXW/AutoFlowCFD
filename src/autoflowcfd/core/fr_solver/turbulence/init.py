@@ -59,7 +59,7 @@ def freestream_k_omega(freestream: dict, mu_molecular: float, turbulence_intensi
     omega_inf = k_inf / max(nu_t_inf, 1e-30)
 
     logger.debug(
-        f"Freestream turbulence: Tu={Tu}, VR={VR}, "
+        f"来流湍流：Tu={Tu}，VR={VR}，"
         f"k_inf={k_inf:.4e}, omega_inf={omega_inf:.4e}, "
         f"tau={1.0/(0.09*omega_inf):.6e}s"
     )
@@ -126,7 +126,7 @@ def advance_production_ramp(owner, model) -> None:
         if not owner._turb_production_ramp_complete:
             owner._turb_production_ramp_complete = True
             logger.info(
-                f"[ProductionRamp] Ramp complete after {ramp_steps} steps, "
+                f"[产生项渐变] {ramp_steps} 步后完成，"
                 f"production_factor = 1.0"
             )
     else:

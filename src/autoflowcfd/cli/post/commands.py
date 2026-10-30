@@ -88,7 +88,7 @@ def coefficients(
     Examples:
         $ autoflowcfd post coefficients --case results/ --reference-area 2.2
     """
-    logger.info(f"Calculating aerodynamic coefficients for case: {case}")
+    logger.info(f"计算气动系数，算例：{case}")
 
     try:
         from autoflowcfd.postprocess.fr_coefficients import compute_aerodynamic_coefficients_fr
@@ -109,23 +109,23 @@ def coefficients(
             json.dump({'iteration': iteration, 'reference_area': reference_area,
                        'reference_length': reference_length, 'moment_center': list(moment_center),
                        'groups': list(groups) or 'all WALL groups', **result}, f, indent=2)
-        logger.success(f"Coefficients written to: {output_path}")
+        logger.success(f"气动系数已写入：{output_path}")
 
         if json_output:
             click.echo(json.dumps(result, indent=2))
         else:
-            click.echo(f"\nAerodynamic Coefficients (iteration {iteration})")
+            click.echo(f"\n气动系数（第 {iteration} 步）")
             click.echo(f"{'='*40}")
-            click.echo(f"Cd (Drag):     {result['Cd']:.4f}")
-            click.echo(f"Cl (Lift):     {result['Cl']:.4f}")
-            click.echo(f"Cs (Side):     {result['Cs']:.4f}")
-            click.echo(f"Cm (Pitch):    {result['Cm']:.4f}")
-            click.echo(f"Cy (Yaw):      {result['Cy']:.4f}")
-            click.echo(f"Cr (Roll):     {result['Cr']:.4f}")
+            click.echo(f"Cd（阻力）：     {result['Cd']:.4f}")
+            click.echo(f"Cl（升力）：     {result['Cl']:.4f}")
+            click.echo(f"Cs（侧力）：     {result['Cs']:.4f}")
+            click.echo(f"Cm（俯仰力矩）： {result['Cm']:.4f}")
+            click.echo(f"Cy（偏航力矩）： {result['Cy']:.4f}")
+            click.echo(f"Cr（滚转力矩）： {result['Cr']:.4f}")
 
     except Exception as e:
-        logger.error(f"Coefficient calculation failed: {e}")
-        raise click.ClickException(f"Failed to calculate coefficients: {e}")
+        logger.error(f"气动系数计算失败：{e}")
+        raise click.ClickException(f"气动系数计算失败：{e}")
 
 
 @post.command()
@@ -151,7 +151,7 @@ def report(case: str, checkpoint: Optional[str], output: str) -> None:
         checkpoint: 要生成报告的 checkpoint（默认取最新一个）
         output: 输出报告文件
     """
-    logger.info(f"Generating report for case: {case}")
+    logger.info(f"生成报告，算例：{case}")
 
     try:
         from autoflowcfd.postprocess import SimulationReport
@@ -176,11 +176,11 @@ def report(case: str, checkpoint: Optional[str], output: str) -> None:
         sim_report = SimulationReport(config_summary, analyzer, solve_status=metadata.get('solve_status'))
         path = sim_report.generate(str(output_path), metadata={'source_iteration': iteration})
 
-        click.echo(f"✓ Report generated: {path}")
+        click.echo(f"✓ 报告已生成：{path}")
 
     except Exception as e:
-        logger.error(f"Report generation failed: {e}")
-        raise click.ClickException(f"Report generation failed: {e}")
+        logger.error(f"报告生成失败：{e}")
+        raise click.ClickException(f"报告生成失败：{e}")
 
 
 @post.command()
@@ -215,7 +215,7 @@ def convergence(case: str, checkpoint: Optional[str], output: str, variables: tu
         output: 输出图片文件
         variables: 要绘制的变量（'residual' 和/或 'cfl' 和/或 'coefficients'）
     """
-    logger.info(f"Plotting convergence for case: {case}")
+    logger.info(f"绘制收敛曲线，算例：{case}")
 
     try:
         try:
@@ -224,15 +224,15 @@ def convergence(case: str, checkpoint: Optional[str], output: str, variables: tu
             import matplotlib.pyplot as plt
         except ImportError:
             raise click.ClickException(
-                "Convergence plotting requires matplotlib, which is not "
-                "installed. Install it with: pip install matplotlib"
+                "绘制收敛曲线需要 matplotlib，当前未安装。"
+                "请安装：pip install matplotlib"
             )
 
         history, iteration, metadata = _load_history_only(case, checkpoint)
         iterations = history.get('iterations', [])
         if not iterations:
             raise click.ClickException(
-                f"Checkpoint has no convergence history to plot (iteration {iteration})."
+                f"checkpoint 里没有可绘制的收敛历史（第 {iteration} 步）。"
             )
 
         want_residual = 'residual' in variables
@@ -283,13 +283,13 @@ def convergence(case: str, checkpoint: Optional[str], output: str, variables: tu
         fig.savefig(output_path, dpi=150)
         plt.close(fig)
 
-        click.echo(f"✓ Convergence plot saved: {output_path}")
+        click.echo(f"✓ 收敛曲线已保存：{output_path}")
 
     except click.ClickException:
         raise
     except Exception as e:
-        logger.error(f"Convergence plotting failed: {e}")
-        raise click.ClickException(f"Convergence plotting failed: {e}")
+        logger.error(f"绘制收敛曲线失败：{e}")
+        raise click.ClickException(f"绘制收敛曲线失败：{e}")
 
 
 # export-vtk 与瞬态统计命令定义在同目录的 export_commands.py / transient_commands.py

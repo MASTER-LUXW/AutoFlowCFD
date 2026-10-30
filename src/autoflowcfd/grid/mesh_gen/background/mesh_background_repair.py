@@ -61,10 +61,10 @@ def repair_nonmanifold_tets_with_escalation(
         n_deleted = int((~nonmanifold_keep).sum())
         del_pts = nodes[np.unique(cells[~nonmanifold_keep])]
         logger.warning(
-            f"Non-manifold tet repair{context_suffix}: {n_deleted} cell(s) still unpatched "
-            f"after retry with a larger buffer ring - deleting as a last resort "
-            f"(bbox min={del_pts.min(axis=0)}, max={del_pts.max(axis=0)}); this "
-            f"leaves a real gap at that location, not just missing volume"
+            f"非流形四面体修复{context_suffix}：{n_deleted} 个单元"
+            f"在扩大缓冲环重试后仍未修补，作为最后手段删除"
+            f"（包围盒最小 {del_pts.min(axis=0)}，最大 {del_pts.max(axis=0)}）；"
+            f"这会在该处留下真实缺口，不只是体积缺失"
         )
         cells = cells[nonmanifold_keep]
 

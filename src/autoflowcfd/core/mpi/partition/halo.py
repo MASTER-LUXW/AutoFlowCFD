@@ -165,9 +165,9 @@ def extend_halo_for_flux_point_cross_references(
     partition.neighbor_ranks = sorted(neighbor_set)
 
     logger.info(
-        f"Rank {rank}: extended halo for FR flux-point cross-references - "
-        f"+{n_new_halo} halo cells (was {n_old_halo}), "
-        f"+{sum(len(v) for v in new_send.values())} extra send entries"
+        f"Rank {rank}：为 FR 通量点跨单元引用扩展 halo——"
+        f"新增 {n_new_halo} 个 halo 单元（原 {n_old_halo} 个），"
+        f"新增 {sum(len(v) for v in new_send.values())} 条发送项"
     )
 
     return partition

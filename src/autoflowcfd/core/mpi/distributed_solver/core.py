@@ -143,7 +143,7 @@ class DistributedFRSolver(_DistributedAssemblyMixin, _DistributedFromPackageMixi
 
         # root 用 METIS 分区，广播给全部 rank
         if self.rank == 0:
-            logger.info(f"Partitioning mesh into {n_ranks} parts (METIS on root)...")
+            logger.info(f"把网格划分为 {n_ranks} 份（根 rank 上 METIS）...")
             cell_partition = partition_mesh(face_connectivity, n_ranks, n_cells=mesh.n_cells)
         else:
             cell_partition = None
@@ -163,9 +163,9 @@ class DistributedFRSolver(_DistributedAssemblyMixin, _DistributedFromPackageMixi
 
         if is_root():
             logger.info(
-                f"Rank {self.rank}: {self.partition.n_local_cells} local cells, "
-                f"{self.partition.n_halo} halo cells, "
-                f"{len(self.partition.neighbor_ranks)} neighbors"
+                f"Rank {self.rank}：{self.partition.n_local_cells} 个本地单元，"
+                f"{self.partition.n_halo} 个 halo 单元，"
+                f"{len(self.partition.neighbor_ranks)} 个相邻 rank"
             )
 
         # 3. 构建分布式面几何——必须排在下面 HaloExchange/DistributedFRState

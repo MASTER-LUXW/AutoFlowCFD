@@ -40,7 +40,7 @@ def _parse_cards(path: str) -> Tuple[np.ndarray, np.ndarray, list, list]:
 
     nodes, id_to_index = parse_nodes_from_nas(path)
     if not id_to_index:
-        raise ValueError(f"No GRID cards found in {path} - not a valid volume-mesh NAS file")
+        raise ValueError(f"{path} 里没有 GRID 卡片：不是有效的体网格 NAS 文件")
     node_ids_arr = np.empty(len(id_to_index), dtype=np.int64)
     for nid, idx in id_to_index.items():
         node_ids_arr[idx] = nid
@@ -58,8 +58,8 @@ def _parse_cards(path: str) -> Tuple[np.ndarray, np.ndarray, list, list]:
 
     if not tet_rows and not prism_rows:
         raise ValueError(
-            f"No CTETRA/CPENTA cards found in {path} - this looks like a surface mesh "
-            f"(CTRIA3-only); use NASParser instead"
+            f"{path} 里没有 CTETRA / CPENTA 卡片：看起来是面网格"
+            f"（只有 CTRIA3），请改用 NASParser"
         )
     return node_ids_arr, node_xyz_arr, tet_rows, prism_rows
 
@@ -113,12 +113,12 @@ def parse_volume_mesh_nas(path: str, units: str = 'mm') -> VolumeMeshData:
     from .units import UNITS_CHOICES, resolve_units
 
     if units not in UNITS_CHOICES:
-        raise ValueError(f"units must be one of {UNITS_CHOICES}, got {units!r}")
+        raise ValueError(f"units 必须是 {UNITS_CHOICES} 之一，实际 {units!r}")
 
-    logger.info(f"Parsing external volume mesh: {path}")
+    logger.info(f"解析外部体网格：{path}")
     node_ids, node_xyz, tet_rows, prism_rows = _parse_cards(path)
     logger.info(
-        f"Parsed {len(node_ids)} nodes, {len(tet_rows)} CTETRA, {len(prism_rows)} CPENTA"
+        f"已解析 {len(node_ids)} 个节点，{len(tet_rows)} 个 CTETRA，{len(prism_rows)} 个 CPENTA"
     )
 
     raw_extent = float(np.max(node_xyz.max(axis=0) - node_xyz.min(axis=0)))
@@ -138,7 +138,7 @@ def parse_volume_mesh_nas(path: str, units: str = 'mm') -> VolumeMeshData:
     if tet_rows:
         tet_conn = id_to_idx[np.array(tet_rows, dtype=np.int64)]
         if tet_conn.min() < 0:
-            raise ValueError(f"{path}: CTETRA references a node id not defined by any GRID card")
+            raise ValueError(f"{path}：CTETRA 引用了没有 GRID 卡片定义的节点号")
         tet_conn = orient_tetrahedra(node_xyz, tet_conn.copy())
         tet_vol = TetrahedralCells.compute_volumes(nodes_obj, tet_conn)
         _require_valid_cells(path, "CTETRA", node_xyz, tet_conn, np.array(tet_rows, dtype=np.int64))
@@ -150,7 +150,7 @@ def parse_volume_mesh_nas(path: str, units: str = 'mm') -> VolumeMeshData:
     if prism_rows:
         prism_conn = id_to_idx[np.array(prism_rows, dtype=np.int64)]
         if prism_conn.min() < 0:
-            raise ValueError(f"{path}: CPENTA references a node id not defined by any GRID card")
+            raise ValueError(f"{path}：CPENTA 引用了没有 GRID 卡片定义的节点号")
         prism_vol = compute_prism_volumes(node_xyz, prism_conn)
         _require_valid_cells(path, "CPENTA", node_xyz, prism_conn, np.array(prism_rows, dtype=np.int64))
 
@@ -174,9 +174,9 @@ def parse_volume_mesh_nas(path: str, units: str = 'mm') -> VolumeMeshData:
         metadata=metadata, prism_cells=prism_obj,
     )
     logger.success(
-        f"External volume mesh parsed: {volume_mesh.node_count} nodes, "
-        f"{volume_mesh.cell_count} cells "
-        f"({prism_obj.count if prism_obj else 0} prisms + {cells_obj.count} tets), "
-        f"total volume {volume_mesh.total_volume:.6e} m^3"
+        f"外部体网格已解析：{volume_mesh.node_count} 个节点，"
+        f"{volume_mesh.cell_count} 个单元"
+        f"（{prism_obj.count if prism_obj else 0} 棱柱 + {cells_obj.count} 四面体），"
+        f"总体积 {volume_mesh.total_volume:.6e} m^3"
     )
     return volume_mesh

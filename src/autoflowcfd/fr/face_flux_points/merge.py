@@ -117,7 +117,7 @@ def build_face_flux_points(face_conn: FRFaceConnectivity, mesh) -> _KernelFaceDa
     p0_second_half_frac = grp.p0_second_half_frac
 
     # ---- numba 并行 Newton + 插值矩阵预计算 ----
-    logger.info("Running numba parallel Newton+interp kernel for FP geometry...")
+    logger.debug("运行通量点几何的 numba 并行核（Newton 定位 + 插值）...")
     kernel = _get_numba_kernel()
     # 准备 flat 连接数组（numba 需要连续内存）。单一单元类型的网格
     # （纯棱柱 BL 通道、纯四面体 TGV 等验证算例）另一种 connectivity
@@ -177,7 +177,7 @@ def build_face_flux_points(face_conn: FRFaceConnectivity, mesh) -> _KernelFaceDa
         v_sps_inv_np, np_mode_i, np_mode_j, np_mode_k,
         owner_tri_slot, neighbor_tri_slot,
     )
-    logger.info("Numba parallel kernel completed.")
+    logger.debug("numba 并行核完成。")
 
     # 缓存常用数组引用
     _is_bnd = face_conn.is_boundary
@@ -209,7 +209,7 @@ def build_face_flux_points(face_conn: FRFaceConnectivity, mesh) -> _KernelFaceDa
     # 原地写满）在处理完 multi-source 面之后直接作为 nb_src0_mat/
     # ow_src0_mat 本身使用（零拷贝别名，不是近似）——数值上与旧实现逐位
     # 相同,只是消除了一次完全冗余的 14.3GiB x2 拷贝。
-    logger.info("Building flat source arrays from kernel output...")
+    logger.debug("由核输出构造展平的来源数组...")
     nb_src0_cell = np.full(n_faces, -1, dtype=np.int64)
     nb_src1_idx = np.full(n_faces, -1, dtype=np.int64)
     ow_src0_cell = np.full(n_faces, -1, dtype=np.int64)
@@ -223,16 +223,16 @@ def build_face_flux_points(face_conn: FRFaceConnectivity, mesh) -> _KernelFaceDa
     # 矩阵本身不再拷贝：_nb_interp[_nb_single]/_ow_interp[_ow_single] 已经是
     # kernel 直接写入的最终值，见上面"内存说明"——nb_src0_mat/ow_src0_mat
     # 在函数末尾直接别名到 _nb_interp/_ow_interp。
-    logger.info(f"  Single-source vectorized: nb={np.sum(_nb_single)}, ow={np.sum(_ow_single)}")
+    logger.debug(f"  单来源（向量化）：nb={np.sum(_nb_single)}，ow={np.sum(_ow_single)}")
 
     # ---- 仅遍历 multi-source 面（~5% 棱柱四边形面）+ 边界面跳过 ----
     _multi_nb_faces = np.where(~_nb_single & ~_is_bnd & _op)[0]
     _multi_ow_faces = np.where(~_ow_single & ~_is_bnd & _np_)[0]
-    logger.info(f"  Multi-source faces: nb={len(_multi_nb_faces)}, ow={len(_multi_ow_faces)}")
+    logger.debug(f"  多来源面：nb={len(_multi_nb_faces)}，ow={len(_multi_ow_faces)}")
 
     # ---- Multi-source 面：numba 并行 kernel 替代 Python 串行循环 ----
     if len(_multi_nb_faces) > 0 or len(_multi_ow_faces) > 0:
-        logger.info("Running multi-source numba kernel for multi-source faces...")
+        logger.debug("运行多来源面的 numba 核...")
 
         # 预计算 secondary cell 信息（每组第二条子面的跨单元邻居）
         _ms_nb_sec_cell = np.empty(len(_multi_nb_faces), dtype=np.int32)
@@ -364,7 +364,7 @@ def build_face_flux_points(face_conn: FRFaceConnectivity, mesh) -> _KernelFaceDa
             _ms_ow_pn_cell, _ms_ow_pn_code,
             _nb_sec_resid_arr, _ow_sec_resid_arr,
         )
-        logger.info("Multi-source numba kernel completed.")
+        logger.debug("多来源 numba 核完成。")
 
         # 次源单元 = 次源插值矩阵构造时用的那个单元（另一条子面的跨单元邻居 `_ms_*_sec_cell`）。2026-10-15
         # 之前这里记的是面 f 自己的邻居：f 是分组首条子面，于是次源单元与主源相同，另一半通量点用 A 单元的
@@ -377,8 +377,8 @@ def build_face_flux_points(face_conn: FRFaceConnectivity, mesh) -> _KernelFaceDa
         _ow_extra_cells, _ow_extra_mats_arr = _merge_single_cell_halves(
             _multi_ow_faces, _ms_ow_mixed, _ms_ow_pn_cell, _ms_ow_sec_cell, ow_mask, _ow_interp,
             _ms_ow_sec_cell.astype(np.int64), _ow_extra_mats_arr[:len(_multi_ow_faces)], ow_src1_idx)
-        logger.info(f"  Two-cell multi-source faces kept as second sources: nb={len(_nb_extra_cells)}, "
-                    f"ow={len(_ow_extra_cells)}")
+        logger.debug(f"  保留为第二来源的两单元多来源面：nb={len(_nb_extra_cells)}，"
+                     f"ow={len(_ow_extra_cells)}")
         # src1_idx 由 `_merge_single_cell_halves` 定（混合分组无次源，保持 -1；另半区由残差 kernel 的
         # mixed_{nb,ow}_partner/mask 分支逐 FP 取边界幽灵态）
         # src0 cell（矩阵已由 ms_kernel 原地写进 _nb_interp/_ow_interp 的
@@ -428,7 +428,7 @@ def build_face_flux_points(face_conn: FRFaceConnectivity, mesh) -> _KernelFaceDa
         _ms_nb_other_face, _ms_ow_other_face,
     )
 
-    logger.info("Flux Points geometry built (flat array format).")
+    logger.debug("通量点几何构造完成（展平数组格式）。")
     return _KernelFaceData(
         n_faces=n_faces, n_fp=n_fp, n_sps=n_sps, n1d=n1d,
         owner_is_primary=_op,

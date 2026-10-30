@@ -198,5 +198,5 @@ def test_transient_psd_reads_the_probe_series(tmp_path):
     res = CliRunner().invoke(cli, ["post", "transient-psd", "--case", str(tmp_path), "-o", str(out),
                                    "--warmup-time", "0.02"])
     assert res.exit_code == 0, res.output
-    assert "dominant f=7" in res.output and abs(float(res.output.split("dominant f=")[1].split()[0]) - 700) < 20
+    assert "主频 f=7" in res.output and abs(float(res.output.split("主频 f=")[1].split()[0]) - 700) < 20
     assert out.exists()

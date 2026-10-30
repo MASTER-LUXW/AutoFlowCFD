@@ -158,4 +158,4 @@ class MultiGPUDistributedSolver(_MultiGPUSetupMixin, _MultiGPUSteppingMixin, _Mu
         self._setup_state_and_boundary(restrict_ghost_provider(
             build_boundary_ghost_provider(self.mesh, self.ops, boundary_physics(self), {}),
             self.partition.local_faces))
-        self._finish_setup("traditional mode")
+        self._finish_setup("传统模式")

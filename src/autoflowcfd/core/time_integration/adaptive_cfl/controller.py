@@ -229,8 +229,8 @@ class AdaptiveCFLController(_CFLUpdateMixin):
         （插值误差），不应触发 CFL 缩小。重置后重新开始爬升。
         """
         logger.info(
-            f"[AdaptiveCFL] Reset at step {self._step_count} "
-            f"(CFL was {self.cfl_number:.3f})"
+            f"[自适应 CFL] 第 {self._step_count} 步重置"
+            f"（原 CFL {self.cfl_number:.3f}）"
         )
         self.cfl_number = self.cfl_start
         self._res_window.clear()

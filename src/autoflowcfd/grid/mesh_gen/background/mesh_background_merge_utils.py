@@ -78,12 +78,12 @@ def _refine_large_boundary_faces(
         split = (mids >= 0).any(axis=1)
         new_faces = [tri for f, m in zip(cur[split].tolist(), mids[split].tolist()) for tri in _split_face(f, m)]
         cur = np.vstack([cur[~split], np.array(new_faces, dtype=np.int64)])
-        logger.info(f"  Refinement iteration {iteration + 1}: split {len(long_edge)} edges, "
-                    f"{int(split.sum())} faces -> {len(new_faces)}")
+        logger.info(f"  细化第 {iteration + 1} 轮：拆分 {len(long_edge)} 条边，"
+                    f"{int(split.sum())} 个面 -> {len(new_faces)} 个")
 
     else:
         raise RuntimeError(f"边界面细分 {_MAX_REFINE_ITERATIONS} 轮后仍有超过 {max_edge_length:g} m 的边")
-    logger.info(f"Boundary refinement: faces {len(faces)} -> {len(cur)}, vertices {len(vertices)} -> {len(verts)}")
+    logger.info(f"边界细化：面 {len(faces)} -> {len(cur)}，顶点 {len(vertices)} -> {len(verts)}")
     return verts, cur.astype(np.int32)
 
 
@@ -99,7 +99,7 @@ class PartialMeshReady(Exception):
     """
 
     def __init__(self, mesh, label: str):
-        super().__init__(f"{label} partial mesh ready")
+        super().__init__(f"{label} 部分网格已就绪")
         self.mesh = mesh
         self.label = label
 
@@ -138,7 +138,7 @@ def _stop_with_partial_mesh(
 
     from ..tetgen.mesh_tetgen_core import dedupe_coincident_points
 
-    logger.success(f"Stopping after the {label} stage")
+    logger.success(f"在 {label} 阶段后停止")
     # 与完整管线（generate_hybrid_mesh 的重合点合并）同样先合并几何重合点：BL 挤出停长的柱子上下层节点
     # 坐标相同、编号不同，不合并时它们张成的侧面三角形面积恰为零（cube_demo --bl-only 实测 5025 个）
     nodes, tet_cells, remap = dedupe_coincident_points(nodes, tet_cells)

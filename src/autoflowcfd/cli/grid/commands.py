@@ -102,7 +102,7 @@ def parse(
     """
     from autoflowcfd.grid.nas_io.parser_core import NASParser
 
-    logger.info(f"Parsing grid file: {input_file}")
+    logger.info(f"解析网格文件：{input_file}")
 
     try:
         # 解析网格
@@ -136,12 +136,12 @@ def parse(
             with open(output_path, 'w', encoding='utf-8') as f:
                 json.dump(result, f, indent=2)
 
-            logger.info(f"Grid info saved to {output_path}")
-            click.echo(f"✓ Parsed {result['node_count']} nodes, {result['cell_count']} cells")
-            click.echo(f"✓ Boundaries: {len(result['boundary_groups'])} groups")
-            click.echo(f"✓ Output saved to {output}")
+            logger.info(f"网格信息已保存到 {output_path}")
+            click.echo(f"✓ 已解析 {result['node_count']} 个节点，{result['cell_count']} 个单元")
+            click.echo(f"✓ 边界：{len(result['boundary_groups'])} 组")
+            click.echo(f"✓ 输出已保存到 {output}")
             if not quality_passed:
-                click.echo("✗ Quality validation failed - see quality_report for details")
+                click.echo("✗ 质量校验未通过，详情见 quality_report")
 
         # 内嵌的 quality_report 未通过时以非零码退出，与 `grid validate`
         # 同形状的报告保持一致（那边确实会拿它当门槛）。此前 `parse`
@@ -151,7 +151,7 @@ def parse(
             raise SystemExit(2)
 
     except Exception as e:
-        logger.error(f"Failed to parse grid: {e}")
+        logger.error(f"解析网格失败：{e}")
         if json_output:
             error_result = {
                 "command": "grid.parse",
@@ -159,7 +159,7 @@ def parse(
                 "error": str(e)
             }
             click.echo(json.dumps(error_result, indent=2))
-        raise click.ClickException(f"Grid parsing failed: {e}")
+        raise click.ClickException(f"解析网格失败：{e}")
 
 
 @grid.command()
@@ -205,7 +205,7 @@ def validate(
     from autoflowcfd.grid.nas_io.parser_core import NASParser
     from autoflowcfd.grid.validation.validator import GridValidator
 
-    logger.info(f"Validating grid: {input_file}")
+    logger.info(f"校验网格：{input_file}")
 
     try:
         # 解析网格
@@ -239,17 +239,17 @@ def validate(
             with open(report_path, 'w', encoding='utf-8') as f:
                 json.dump(quality_report, f, indent=2)
 
-            logger.info(f"Quality report saved to {report_path}")
+            logger.info(f"质量报告已保存到 {report_path}")
 
             # 打印摘要
             click.echo(quality_report['summary'])
-            click.echo(f"\n✓ Report saved to {report}")
+            click.echo(f"\n✓ 报告已保存到 {report}")
 
         if exit_code != 0:
             raise SystemExit(exit_code)
 
     except Exception as e:
-        logger.error(f"Validation failed: {e}")
+        logger.error(f"校验失败：{e}")
         if json_output:
             error_result = {
                 "command": "grid.validate",
@@ -257,7 +257,7 @@ def validate(
                 "error": str(e)
             }
             click.echo(json.dumps(error_result, indent=2))
-        raise click.ClickException(f"Grid validation failed: {e}")
+        raise click.ClickException(f"网格校验失败：{e}")
 
 
 @grid.command()
@@ -287,7 +287,7 @@ def info(input_file: str, units: str, json_output: bool) -> None:
     """
     from autoflowcfd.grid.nas_io.parser_core import NASParser
 
-    logger.info(f"Getting grid info: {input_file}")
+    logger.info(f"读取网格信息：{input_file}")
 
     try:
         # 解析网格
@@ -317,19 +317,19 @@ def info(input_file: str, units: str, json_output: bool) -> None:
         else:
             # 美化打印
             filename = Path(input_file).name
-            click.echo(f"\nGrid Information: {filename}")
+            click.echo(f"\n网格信息：{filename}")
             click.echo(f"{'='*50}")
-            click.echo(f"Nodes:          {node_count:,}")
-            click.echo(f"Cells:          {cell_count:,}")
-            click.echo(f"Boundaries:     {len(result['boundary_groups'])} groups")
+            click.echo(f"节点：  {node_count:,}")
+            click.echo(f"单元：  {cell_count:,}")
+            click.echo(f"边界：  {len(result['boundary_groups'])} 组")
 
             for name, count in result['boundary_groups'].items():
-                click.echo(f"  - {name:<15} {count:,} cells")
+                click.echo(f"  - {name:<15} {count:,} 个单元")
             bbox = result["bounding_box_m"]
-            click.echo(f"Bounding box:   {bbox['min']} ~ {bbox['max']} m")
+            click.echo(f"包围盒：{bbox['min']} ~ {bbox['max']} m")
 
     except Exception as e:
-        logger.error(f"Failed to get grid info: {e}")
+        logger.error(f"读取网格信息失败：{e}")
         if json_output:
             error_result = {
                 "command": "grid.info",
@@ -337,7 +337,7 @@ def info(input_file: str, units: str, json_output: bool) -> None:
                 "error": str(e)
             }
             click.echo(json.dumps(error_result, indent=2))
-        raise click.ClickException(f"Failed to get grid info: {e}")
+        raise click.ClickException(f"读取网格信息失败：{e}")
 
 
 # 体网格命令与格式转换命令定义在同目录的另外两个文件里，在此注册到 grid 组。

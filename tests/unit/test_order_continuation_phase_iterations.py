@@ -48,7 +48,7 @@ def test_resume_inside_a_non_final_phase_uses_only_its_remaining_budget(capsys):
     assert p1 == list(range(1, 31))                         # 升到 P1 后从 1 数，吃掉剩余预算
     assert result.iterations == 40
     out = capsys.readouterr().out
-    assert "P0 Iter 141:" in out and "本阶段已走 140 步" in out
+    assert "P0 第 141 步：" in out and "本阶段已走 140 步" in out
 
 
 def test_resume_at_the_end_of_a_non_final_phase_advances_immediately():

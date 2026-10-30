@@ -42,10 +42,10 @@ def convert(input_file: str, fmt: str, output: Optional[str], units: str, json_o
         mesh = load_convertible_mesh(input_file, units=units)
         WRITERS[fmt](mesh, str(out))
     except Exception as e:
-        logger.error(f"Grid conversion failed: {e}")
+        logger.error(f"网格转换失败：{e}")
         if json_output:
             click.echo(json.dumps({"command": "grid.convert", "status": "error", "error": str(e)}, indent=2))
-        raise click.ClickException(f"Grid conversion failed: {e}")
+        raise click.ClickException(f"网格转换失败：{e}")
 
     result: Dict[str, Any] = {
         "command": "grid.convert",
@@ -63,8 +63,8 @@ def convert(input_file: str, fmt: str, output: Optional[str], units: str, json_o
     if json_output:
         click.echo(json.dumps(result, indent=2))
         return
-    click.echo(f"Converted {result['kind']} mesh -> {fmt}: {out}")
-    click.echo(f"  nodes={result['nodes']:,} tets={result['tetrahedra']:,} prisms={result['prisms']:,} "
-               f"boundary triangles={result['boundary_triangles']:,}")
+    click.echo(f"已把 {result['kind']} 网格转换为 {fmt}：{out}")
+    click.echo(f"  节点 {result['nodes']:,}，四面体 {result['tetrahedra']:,}，棱柱 {result['prisms']:,}，"
+               f"边界三角形 {result['boundary_triangles']:,}")
     for name, count in result["boundary_groups"].items():
         click.echo(f"  - {name}: {count:,}")

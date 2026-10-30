@@ -16,17 +16,17 @@ def _locate_grid_file(case_path: Path, grid: Optional[str], metadata: Optional[d
     搜面网格。
     """
     if grid:
-        logger.info(f"Using specified grid file: {grid}")
+        logger.info(f"使用指定的网格文件：{grid}")
         return Path(grid)
     cached = case_path / "volume_mesh.pkl"
     if cached.exists():
-        logger.info(f"Auto-detected grid file: {cached}")
+        logger.info(f"自动检测到网格文件：{cached}")
         return cached
     if metadata is None:       # 调用方还没读 checkpoint（瞬态统计类命令）：取最新 checkpoint 的元数据
         metadata = _load_history_only(str(case_path))[2]
     recorded = metadata.get("input_file")
     if recorded and Path(str(recorded)).exists():
-        logger.info(f"Using the solver input mesh recorded in the checkpoint: {recorded}")
+        logger.info(f"使用 checkpoint 记录的求解器输入网格：{recorded}")
         return Path(str(recorded))
     raise FileNotFoundError(
         f"找不到体网格：算例目录 {case_path} 里没有 volume_mesh.pkl，checkpoint 记录的求解输入文件 "
@@ -36,23 +36,23 @@ def _locate_grid_file(case_path: Path, grid: Optional[str], metadata: Optional[d
 def _load_grid_data(grid_file: Path):
     """加载求解时用的体网格：.pkl 直接反序列化；.nas 必须是体网格（`grid/conversion/source.py::
     load_volume_mesh_nas`，带边界三角形时一并读入供边界面片定组）。面网格报错——后处理不重新生成网格。"""
-    logger.info("Loading grid data...")
+    logger.info("加载网格数据...")
     if grid_file.suffix.lower() == '.pkl':
-        logger.info(f"Loading volume mesh from PKL: {grid_file}")
+        logger.info(f"从 PKL 加载体网格：{grid_file}")
         try:
             with open(grid_file, 'rb') as f:
                 grid_data = pickle.load(f)
         except Exception as e:
-            raise ValueError(f"Failed to load volume mesh from {grid_file}: {e}")
+            raise ValueError(f"从 {grid_file} 加载体网格失败：{e}")
     else:
         from autoflowcfd.grid.conversion.source import load_volume_mesh_nas
 
-        logger.info(f"Loading volume mesh from NAS: {grid_file}")
+        logger.info(f"从 NAS 加载体网格：{grid_file}")
         try:
             grid_data = load_volume_mesh_nas(str(grid_file))
         except ValueError as e:
             raise ValueError(f"{e}。后处理需要求解时用的体网格（解的单元与它一一对应），不能由面网格重新生成。")
-    logger.success(f"✓ Volume mesh loaded: {grid_data.node_count} nodes, {grid_data.cell_count} cells")
+    logger.success(f"✓ 体网格已加载：{grid_data.node_count} 个节点，{grid_data.cell_count} 个单元")
     return grid_data
 
 
@@ -60,7 +60,7 @@ def _locate_checkpoint(case_path: Path, checkpoint: Optional[str]) -> Path:
     """定位单个 checkpoint 文件（默认取最新的一个）。"""
     if checkpoint:
         ckpt_file = Path(checkpoint)
-        logger.info(f"Using specified checkpoint: {ckpt_file}")
+        logger.info(f"使用指定的 checkpoint：{ckpt_file}")
         return ckpt_file
 
     ckpt_dir = case_path / "checkpoints"
@@ -68,18 +68,18 @@ def _locate_checkpoint(case_path: Path, checkpoint: Optional[str]) -> Path:
 
     if latest_link.exists() and latest_link.is_symlink():
         ckpt_file = latest_link.resolve()
-        logger.info(f"Auto-detected latest checkpoint: {ckpt_file}")
+        logger.info(f"自动检测到最新 checkpoint：{ckpt_file}")
         return ckpt_file
 
     ckpt_files = _list_checkpoints(case_path)
     if ckpt_files:
         ckpt_file = ckpt_files[-1]
-        logger.info(f"Auto-detected checkpoint: {ckpt_file}")
+        logger.info(f"自动检测到 checkpoint：{ckpt_file}")
         return ckpt_file
 
     raise FileNotFoundError(
-        f"No checkpoint files found in: {ckpt_dir}\n"
-        f"Please specify checkpoint with --checkpoint option."
+        f"在 {ckpt_dir} 下找不到 checkpoint 文件\n"
+        f"请用 --checkpoint 选项指定。"
     )
 
 
@@ -123,7 +123,7 @@ def _load_case(case: str, grid: Optional[str] = None, checkpoint: Optional[str] 
     ckpt_file = _locate_checkpoint(case_path, checkpoint)
     ckpt_manager = CheckpointManager()
     solution_data, history, iteration, metadata = ckpt_manager.load(ckpt_file)
-    logger.info(f"✓ Solution loaded from iteration {iteration}")
+    logger.info(f"✓ 已加载第 {iteration} 步的解")
 
     grid_data = _load_grid_data(_locate_grid_file(case_path, grid, metadata))
 
@@ -131,10 +131,10 @@ def _load_case(case: str, grid: Optional[str] = None, checkpoint: Optional[str] 
 
     if grid_data.cell_count != solution.n_cells:
         raise ValueError(
-            f"Grid-solution mismatch!\n"
-            f"  Grid has {grid_data.cell_count} cells\n"
-            f"  Solution expects {solution.n_cells} cells\n"
-            f"  Please use the SAME grid file that was used in the original simulation."
+            f"网格与解不匹配！\n"
+            f"  网格有 {grid_data.cell_count} 个单元\n"
+            f"  解需要 {solution.n_cells} 个单元\n"
+            f"  请使用原始计算所用的同一份网格文件。"
         )
 
     return grid_data, solution, history, iteration, metadata

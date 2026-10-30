@@ -74,7 +74,7 @@ CTRIA3,2,1,2,4,3
 
         parser = NASParser(str(nas_file))
 
-        with pytest.raises(NASParseError, match="No nodes found"):
+        with pytest.raises(NASParseError, match="没有节点"):
             parser.parse()
 
     def test_parse_no_cells(self, tmp_path) -> None:
@@ -88,7 +88,7 @@ GRID,3,,0.0,1.0,0.0
 
         parser = NASParser(str(nas_file))
 
-        with pytest.raises(NASParseError, match="No cells found"):
+        with pytest.raises(NASParseError, match="没有单元"):
             parser.parse()
 
     def test_parse_with_comments(self, tmp_path) -> None:

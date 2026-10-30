@@ -204,9 +204,9 @@ def clamp_budget_for_convergence(
     if n_tightened:
         n_exhausted = int(np.sum(remaining_budget[tightened] <= 0.0))
         logger.info(
-            f"Convergence budget clamp: {n_tightened} node(s) tightened this "
-            f"layer ({n_exhausted} fully exhausted, remaining_budget=0 - that "
-            f"column's front is done growing), min remaining "
+            f"汇聚预算收紧：本层 {n_tightened} 个节点收紧"
+            f"（{n_exhausted} 个已耗尽，remaining_budget=0，该"
+            f"柱阵面不再增长），最小余量 "
             f"{float(np.min(remaining_budget[tightened])):.4e} m"
         )
 
@@ -279,12 +279,12 @@ def freeze_self_colliding_nodes(
         total_frozen_count += len(guilty)
 
         if i == 0:
-            logger.warning(f"Detected {len(colliding_faces)} self-intersecting faces in BL layer. "
-                           f"Freezing {len(guilty)} nodes to prevent invalid geometry.")
+            logger.warning(f"边界层中检测到 {len(colliding_faces)} 个自相交面。"
+                           f"冻结 {len(guilty)} 个节点，防止非法几何。")
         elif len(guilty) > 0:
-            logger.debug(f"Cascade resolution: freezing {len(guilty)} additional nodes.")
+            logger.debug(f"级联处理：再冻结 {len(guilty)} 个节点。")
 
     if total_frozen_count > 0:
-        logger.info(f"Total nodes frozen in this BL layer: {total_frozen_count}")
+        logger.info(f"本层共冻结节点：{total_frozen_count}")
 
     return np.flatnonzero(frozen)

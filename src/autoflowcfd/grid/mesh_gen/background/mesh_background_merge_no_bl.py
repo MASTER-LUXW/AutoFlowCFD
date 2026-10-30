@@ -46,8 +46,8 @@ def _build_merged_mesh_no_bl(
     from .mesh_background_merge import OVERSIZED_TET_FACTOR
 
     logger.warning(
-        "No boundary group was eligible for BL extrusion; filling the "
-        "entire closed surface directly with tetgen (no boundary layer)"
+        "没有边界组可做边界层挤出；"
+        "直接用 tetgen 填充整个封闭面（没有边界层）"
     )
     regions = None
 
@@ -58,7 +58,7 @@ def _build_merged_mesh_no_bl(
         target_edge_length = max_cell_size
 
         # 在 TetGen 之前细化过大的边界面的边
-        logger.info(f"Refining boundary faces with max edge length > {target_edge_length:.4f}m...")
+        logger.info(f"细化最大边长超过 {target_edge_length:.4f}m 的边界面...")
         proc_nodes, proc_faces = _refine_large_boundary_faces(
             surface_nodes, surface_faces, target_edge_length
         )
@@ -98,7 +98,7 @@ def _build_merged_mesh_no_bl(
     if export_core_only:
         _stop_with_partial_mesh(
             merged_nodes, prism_cells, tet_cells,
-            "core-only (no BL region - this is the whole mesh)",
+            "只有核心区（没有边界层区，这就是整份网格）",
             surface_nodes, surface_faces, surface_boundaries,
         )
 

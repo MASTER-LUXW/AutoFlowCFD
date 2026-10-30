@@ -41,12 +41,12 @@ def prepare_plc_input(
     # 输入点安全加入。
     if background_points is not None and len(background_points) > 0:
         points = np.vstack([points, np.ascontiguousarray(background_points, dtype=np.float64)])
-        logger.info(f"Adding {len(background_points)} background points to seed the initial tetrahedralization")
+        logger.info(f"加入 {len(background_points)} 个背景点作为初始四面体化的种子")
 
     if np.any(faces < 0) or np.any(faces >= len(points)):
         raise RuntimeError(
-            f"Invalid face indices detected in PLC boundary. "
-            f"Faces range [{faces.min()}, {faces.max()}], but points count is {len(points)}."
+            f"PLC 边界的面索引非法。"
+            f"面索引范围 [{faces.min()}, {faces.max()}]，但点数是 {len(points)}。"
         )
 
     # 剔除退化面（三个顶点里有重复，面积恒为零）- 喂给 tetgen 会导致其在
@@ -60,8 +60,8 @@ def prepare_plc_input(
     n_degenerate = int(np.sum(degenerate_mask))
     if n_degenerate > 0:
         logger.warning(
-            f"Found {n_degenerate} degenerate faces in PLC boundary. "
-            f"Removing them before TetGen call to prevent hangs."
+            f"PLC 边界有 {n_degenerate} 个退化面。"
+            f"调用 TetGen 前先移除，防止卡死。"
         )
         faces = faces[~degenerate_mask]
 

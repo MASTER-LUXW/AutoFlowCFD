@@ -56,7 +56,7 @@ def compute_inviscid_residual_fr_gpu(
     """
     cp = get_cupy()
     if cp is None:
-        raise RuntimeError("CuPy is not available")
+        raise RuntimeError("CuPy 不可用")
 
     input_is_numpy = isinstance(U, np.ndarray)
     if input_is_numpy:

@@ -67,8 +67,8 @@ class GridValidator:
         }
 
         logger.info(
-            f"Grid validator initialized for mesh with "
-            f"{grid_data.node_count:,} nodes and {grid_data.cell_count:,} cells"
+            f"网格校验器已初始化："
+            f"{grid_data.node_count:,} 个节点，{grid_data.cell_count:,} 个单元"
         )
 
     def validate(self) -> Dict[str, Any]:
@@ -89,7 +89,7 @@ class GridValidator:
             >>> if not results['passed']:
             ...     print("Mesh needs improvement")
         """
-        logger.info("Starting grid quality validation...")
+        logger.info("开始校验网格质量...")
 
         results: Dict[str, Any] = {
             'aspect_ratio': self._check_aspect_ratio(),
@@ -105,54 +105,54 @@ class GridValidator:
         if results['aspect_ratio']['max'] > self.thresholds['aspect_ratio_max']:
             results['passed'] = False
             failures.append(
-                f"Aspect ratio {results['aspect_ratio']['max']:.2f} exceeds "
+                f"长宽比 {results['aspect_ratio']['max']:.2f} 超过"
                 f"threshold {self.thresholds['aspect_ratio_max']:.2f}"
             )
             logger.warning(
-                f"Aspect ratio exceeds threshold: "
+                f"长宽比超过阈值："
                 f"{results['aspect_ratio']['max']:.2f} > {self.thresholds['aspect_ratio_max']:.2f}"
             )
 
         if results['skewness']['max'] > self.thresholds['skewness_max']:
             results['passed'] = False
             failures.append(
-                f"Skewness {results['skewness']['max']:.3f} exceeds "
+                f"偏斜度 {results['skewness']['max']:.3f} 超过"
                 f"threshold {self.thresholds['skewness_max']:.3f}"
             )
             logger.warning(
-                f"Skewness exceeds threshold: "
+                f"偏斜度超过阈值："
                 f"{results['skewness']['max']:.3f} > {self.thresholds['skewness_max']:.3f}"
             )
 
         if results['jacobian']['min'] < self.thresholds['jacobian_min']:
             results['passed'] = False
             failures.append(
-                f"Jacobian {results['jacobian']['min']:.2e} below "
+                f"Jacobian {results['jacobian']['min']:.2e} 低于"
                 f"threshold {self.thresholds['jacobian_min']:.2e}"
             )
             logger.warning(
-                f"Jacobian below threshold: "
+                f"Jacobian 低于阈值："
                 f"{results['jacobian']['min']:.2e} < {self.thresholds['jacobian_min']:.2e}"
             )
 
         if results['jacobian']['negative_count'] > 0:
             results['passed'] = False
             failures.append(
-                f"{results['jacobian']['negative_count']} cells have inverted "
-                f"winding relative to a neighboring cell"
+                f"{results['jacobian']['negative_count']} 个单元"
+                f"相对相邻单元绕向翻转"
             )
             logger.warning(
-                f"{results['jacobian']['negative_count']} cells have inverted "
-                f"winding relative to a neighboring cell"
+                f"{results['jacobian']['negative_count']} 个单元"
+                f"相对相邻单元绕向翻转"
             )
 
         # 生成摘要
         results['summary'] = self._generate_summary(results, failures)
 
         if results['passed']:
-            logger.success("✓ Grid quality validation PASSED")
+            logger.success("✓ 网格质量校验通过")
         else:
-            logger.error(f"✗ Grid quality validation FAILED ({len(failures)} issues)")
+            logger.error(f"✗ 网格质量校验未通过（{len(failures)} 个问题）")
             for failure in failures:
                 logger.error(f"  - {failure}")
 
@@ -171,7 +171,7 @@ class GridValidator:
             长宽比 1.0 为完美（等边三角形）。
             值 > 10 表示可能导致数值问题的拉伸单元。
         """
-        logger.debug("Computing aspect ratios...")
+        logger.debug("计算长宽比...")
 
         connectivity = self.grid_data.cells.connectivity
         node_coords = self.grid_data.nodes.get_coordinates()
@@ -192,8 +192,8 @@ class GridValidator:
         }
 
         logger.debug(
-            f"Aspect ratio - Max: {stats['max']:.2f}, "
-            f"Avg: {stats['avg']:.2f}, Min: {stats['min']:.2f}"
+            f"长宽比：最大 {stats['max']:.2f}，"
+            f"平均 {stats['avg']:.2f}，最小 {stats['min']:.2f}"
         )
 
         return stats
@@ -211,7 +211,7 @@ class GridValidator:
             偏斜度范围从 0（完美等边）到 1（退化）。
             值 > 0.9 表示高度偏斜的单元。
         """
-        logger.debug("Computing skewness...")
+        logger.debug("计算偏斜度...")
 
         connectivity = self.grid_data.cells.connectivity
         node_coords = self.grid_data.nodes.get_coordinates()
@@ -235,8 +235,8 @@ class GridValidator:
         }
 
         logger.debug(
-            f"Skewness - Max: {stats['max']:.3f}, "
-            f"Avg: {stats['avg']:.3f}, Min: {stats['min']:.3f}"
+            f"偏斜度：最大 {stats['max']:.3f}，"
+            f"平均 {stats['avg']:.3f}，最小 {stats['min']:.3f}"
         )
 
         return stats
@@ -269,7 +269,7 @@ class GridValidator:
         """
         lines = [
             "=" * 60,
-            "GRID QUALITY VALIDATION REPORT",
+            "网格质量校验报告",
             "=" * 60,
             f"Mesh: {self.grid_data.metadata.node_count:,} nodes, "
             f"{self.grid_data.cell_count:,} cells",
@@ -278,38 +278,38 @@ class GridValidator:
 
         # 纵横比部分
         ar = results['aspect_ratio']
-        lines.append("Aspect Ratio:")
-        lines.append(f"  Max: {ar['max']:.2f} (threshold: {self.thresholds['aspect_ratio_max']:.2f})")
-        lines.append(f"  Avg: {ar['avg']:.2f}")
-        lines.append(f"  Min: {ar['min']:.2f}")
+        lines.append("长宽比：")
+        lines.append(f"  最大：{ar['max']:.2f}（阈值 {self.thresholds['aspect_ratio_max']:.2f}）")
+        lines.append(f"  平均：{ar['avg']:.2f}")
+        lines.append(f"  最小：{ar['min']:.2f}")
         lines.append("")
 
         # 偏斜度部分
         sk = results['skewness']
-        lines.append("Skewness:")
-        lines.append(f"  Max: {sk['max']:.3f} (threshold: {self.thresholds['skewness_max']:.3f})")
-        lines.append(f"  Avg: {sk['avg']:.3f}")
-        lines.append(f"  Min: {sk['min']:.3f}")
+        lines.append("偏斜度：")
+        lines.append(f"  最大：{sk['max']:.3f}（阈值 {self.thresholds['skewness_max']:.3f}）")
+        lines.append(f"  平均：{sk['avg']:.3f}")
+        lines.append(f"  最小：{sk['min']:.3f}")
         lines.append("")
 
         # 雅可比部分
         jac = results['jacobian']
-        lines.append("Jacobian Determinant:")
-        lines.append(f"  Max: {jac['max']:.6f}")
-        lines.append(f"  Avg: {jac['avg']:.6f}")
-        lines.append(f"  Min: {jac['min']:.6f} (threshold: {self.thresholds['jacobian_min']:.2e})")
+        lines.append("Jacobian 行列式：")
+        lines.append(f"  最大：{jac['max']:.6f}")
+        lines.append(f"  平均：{jac['avg']:.6f}")
+        lines.append(f"  最小：{jac['min']:.6f}（阈值 {self.thresholds['jacobian_min']:.2e}）")
         if jac['negative_count'] > 0:
-            lines.append(f"  WARNING: {jac['negative_count']} cells with negative Jacobian!")
+            lines.append(f"  警告：{jac['negative_count']} 个单元 Jacobian 为负！")
         lines.append("")
 
         # 总体结果
         lines.append("-" * 60)
         if results['passed']:
-            lines.append("RESULT: ✓ PASSED - Mesh quality is acceptable")
+            lines.append("结论：✓ 通过，网格质量可接受")
         else:
-            lines.append("RESULT: ✗ FAILED - Mesh quality needs improvement")
+            lines.append("结论：✗ 未通过，网格质量需要改善")
             lines.append("")
-            lines.append("Issues found:")
+            lines.append("发现的问题：")
             for i, failure in enumerate(failures, 1):
                 lines.append(f"  {i}. {failure}")
 
@@ -340,8 +340,8 @@ class GridValidator:
             data = self._compute_jacobian_values()
         else:
             raise ValueError(
-                f"Invalid metric: {metric}. "
-                f"Choose from: 'aspect_ratio', 'skewness', 'jacobian'"
+                f"无效的指标：{metric}。"
+                f"可选：'aspect_ratio'、'skewness'、'jacobian'"
             )
 
         counts, bin_edges = np.histogram(data, bins=bins)

@@ -73,13 +73,13 @@ def _attempt_cavity_retile_clusters(
 
     if n_clusters > max_clusters_attempted:
         logger.warning(
-            f"Stage B': {n_clusters} candidate cavity clusters found, capping "
-            f"at {max_clusters_attempted} attempts (max_clusters_attempted) - "
-            f"this many separate/scattered bad pockets usually means a "
-            f"widespread defect (e.g. many sharp-corner cells, or a large "
-            f"fraction of the mesh flagged by the overlap check) that this "
-            f"per-cluster local-patch strategy isn't a good fit for; the "
-            f"remainder is left for whichever repair stage runs next"
+            f"阶段 B'：找到 {n_clusters} 个候选空腔簇，限制"
+            f"为 {max_clusters_attempted} 次尝试（max_clusters_attempted）："
+            f"这么多分散的坏区通常说明存在"
+            f"大范围缺陷（例如大量尖角单元，或网格的很大"
+            f"一部分被重叠检查标记），逐簇局部修补"
+            f"并不适合；"
+            f"其余留给后续修复阶段"
         )
 
     for cluster_id in range(n_clusters):
@@ -130,7 +130,7 @@ def _attempt_cavity_retile_clusters(
                     local_points, local_faces, verbose=False,
                 )
             except Exception as e:
-                logger.warning(f"Stage B': cavity remesh failed ({e}), keeping original cells")
+                logger.warning(f"阶段 B'：空腔重划分失败（{e}），保留原单元")
                 result = 'failed'
                 continue
 
@@ -140,15 +140,15 @@ def _attempt_cavity_retile_clusters(
                 # 拼接时必须固定不动的点——连回退都没能原样保留它们，就不能把一条悄悄移位的边界拼进网格其余
                 # 完好的部分。
                 logger.warning(
-                    "Stage B': cavity boundary points weren't preserved "
-                    "verbatim by the local retile, keeping original cells"
+                    "阶段 B'：局部重划分没有原样保留"
+                    "空腔边界点，保留原单元"
                 )
                 result = 'failed'
                 continue
             if not retile_is_conformal(retiled_tets, n_boundary_pts, local_faces):
                 # 重铺外表面与空腔边界不逐面相同（tetgen 在边界上插了点）：拼进去会与空腔外单元之间留缝
                 logger.warning(
-                    "Stage B': local retile is not conformal with the cavity boundary, keeping original cells"
+                    "阶段 B'：局部重划分与空腔边界不协调，保留原单元"
                 )
                 result = 'failed'
                 continue
@@ -185,10 +185,10 @@ def _attempt_cavity_retile_clusters(
                 # 相同信息供日常使用。仍可通过 `--verbose` 供任何
                 # 实际调试特定空腔的人使用。
                 logger.debug(
-                    f"Stage B': cavity of {len(cavity_idx)} cells (n_buffer_rings="
-                    f"{attempt_rings}) ({old_bad_in_cavity} bad) retiled into "
-                    f"{len(retiled_tets)} cells ({bad_new} bad) - not an "
-                    f"improvement, keeping original cells"
+                    f"阶段 B'：{len(cavity_idx)} 个单元的空腔（n_buffer_rings="
+                    f"{attempt_rings}，{old_bad_in_cavity} 个坏单元）重划分为"
+                    f" {len(retiled_tets)} 个单元（{bad_new} 个坏单元），没有"
+                    f"改善，保留原单元"
                 )
                 result = 'rejected'
                 continue

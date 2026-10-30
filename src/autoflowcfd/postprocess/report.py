@@ -94,7 +94,7 @@ class ConvergenceAnalyzer:
         """初始化收敛分析器。"""
         self.history: List[IterationData] = []
         self.start_time: Optional[datetime] = None
-        logger.info("ConvergenceAnalyzer initialized")
+        logger.info("ConvergenceAnalyzer 已初始化")
 
     def add_iteration(
         self,
@@ -134,7 +134,7 @@ class ConvergenceAnalyzer:
         # 每 10 次迭代记录一次进度
         if iteration % 10 == 0:
             res_str = ", ".join([f"{k}={v:.2e}" for k, v in residuals.items()])
-            logger.info(f"Iteration {iteration}: residuals=[{res_str}], CFL={cfl:.2f}")
+            logger.info(f"第 {iteration} 步：残差 [{res_str}]，CFL={cfl:.2f}")
 
     def export_csv(self, output_path: Union[str, Path]) -> Path:
         """把收敛历史导出为 CSV 文件。
@@ -155,7 +155,7 @@ class ConvergenceAnalyzer:
         if not output_path.suffix:
             output_path = output_path.with_suffix('.csv')
 
-        logger.info(f"Exporting convergence history to: {output_path}")
+        logger.info(f"导出收敛历史到：{output_path}")
 
         # 列取全历史的并集（湍流方程随阶段出现 / 消失、只有部分步算了系数时都不错位）；某步没有的量留空。
         # 2026-10-20 以前表头取第一行的键、每行按自己的键写，键集合变化时列错位；首行无系数而后续有系数时
@@ -171,11 +171,11 @@ class ConvergenceAnalyzer:
                                     + [data.residuals.get(k, '') for k in residual_keys]
                                     + [data.coefficients.get(k, '') for k in coefficient_keys])
 
-            logger.success(f"Convergence history exported: {output_path}")
+            logger.success(f"收敛历史已导出：{output_path}")
             return output_path
 
         except IOError as e:
-            logger.error(f"Failed to export CSV: {e}")
+            logger.error(f"CSV 导出失败：{e}")
             raise
 
     def get_summary(self, computation_time: float = 0.0, solve_status: Optional[str] = None) -> SimulationSummary:
@@ -204,10 +204,10 @@ class ConvergenceAnalyzer:
             solve_status=solve_status,
             converged=None if solve_status is None else solve_status == "converged",
         )
-        logger.info(f"Simulation summary:\n"
-                    f"  Iterations: {summary.total_iterations}\n"
-                    f"  Status:     {summary.solve_status}\n"
-                    f"  Time:       {summary.computation_time:.1f}s")
+        logger.info(f"计算概要：\n"
+                    f"  步数：{summary.total_iterations}\n"
+                    f"  状态：{summary.solve_status}\n"
+                    f"  耗时：{summary.computation_time:.1f}s")
         return summary
 
 
@@ -241,7 +241,7 @@ class SimulationReport:
         self.config = config
         self.analyzer = analyzer
         self.solve_status = solve_status
-        logger.info("SimulationReport initialized")
+        logger.info("SimulationReport 已初始化")
 
     def generate(
         self,
@@ -269,7 +269,7 @@ class SimulationReport:
         if not output_path.suffix:
             output_path = output_path.with_suffix('.json')
 
-        logger.info(f"Generating simulation report: {output_path}")
+        logger.info(f"生成计算报告：{output_path}")
 
         # 构建报告结构
         report = {
@@ -295,9 +295,9 @@ class SimulationReport:
             with open(output_path, 'w') as f:
                 json.dump(report, f, indent=2, default=str)
 
-            logger.success(f"Simulation report generated: {output_path}")
+            logger.success(f"计算报告已生成：{output_path}")
             return output_path
 
         except IOError as e:
-            logger.error(f"Failed to generate report: {e}")
+            logger.error(f"报告生成失败：{e}")
             raise

@@ -137,9 +137,9 @@ def repair_nonmanifold_mixed(
             n_dropped += 1
 
     logger.warning(
-        f"Mixed-mesh non-manifold repair: {len(over_shared)} face(s) shared by >2 cells "
-        f"(spanning prism+tet, invisible to the tet-only repair_nonmanifold_cells check) - "
-        f"dropped {n_dropped} redundant cell(s), keeping the largest-volume owner per face"
+        f"混合网格非流形修复：{len(over_shared)} 个面被超过 2 个单元共享"
+        f"（跨棱柱与四面体，只查四面体的 repair_nonmanifold_cells 看不到）："
+        f"删除 {n_dropped} 个多余单元，每个面保留体积最大的单元"
     )
     return prism_keep, tet_keep
 
@@ -208,15 +208,15 @@ class FaceExtractor:
         # 验证 inputs
         if len(cell_connectivity.shape) != 2 or cell_connectivity.shape[1] != 4:
             raise ValueError(
-                f"cell_connectivity must be 2D array with shape (n_cells, 4), "
-                f"got {cell_connectivity.shape}"
+                f"cell_connectivity 必须是形状 (n_cells, 4) 的二维数组，"
+                f"实际 {cell_connectivity.shape}"
             )
 
         if cell_connectivity.dtype != np.int32:
-            raise ValueError(f"cell_connectivity must be int32, got {cell_connectivity.dtype}")
+            raise ValueError(f"cell_connectivity 必须是 int32，实际 {cell_connectivity.dtype}")
 
         n_cells = cell_connectivity.shape[0]
-        logger.info(f"Extracting faces from {n_cells} tetrahedral cells...")
+        logger.info(f"从 {n_cells} 个四面体提取面...")
 
         # 步骤 1：Numba 构建面出现
         face_key1_raw, face_max_raw, face_cell_map_raw, n_faces_raw = _build_face_dict_numba(
@@ -271,8 +271,8 @@ class FaceExtractor:
         n_tet = len(tet_connectivity)
         n_cells = n_prism + n_tet
         logger.info(
-            f"Extracting faces from {n_prism} prism + {n_tet} tetrahedral cells "
-            f"({n_cells} total)..."
+            f"从 {n_prism} 棱柱 + {n_tet} 四面体"
+            f"（共 {n_cells} 个）提取面..."
         )
 
         prism_key1, prism_max, prism_owner = _build_prism_face_occurrences(
@@ -287,13 +287,13 @@ class FaceExtractor:
         face_cell_map_raw = np.concatenate([prism_owner, tet_owner]).astype(np.int32)
         n_faces_raw = len(face_key1_raw)
 
-        logger.debug("Sorting faces via lexsort...")
+        logger.debug("用 lexsort 对面排序...")
         sort_indices = np.lexsort((face_max_raw, face_key1_raw))
         sorted_key1 = face_key1_raw[sort_indices]
         sorted_max = face_max_raw[sort_indices]
         sorted_cells = face_cell_map_raw[sort_indices]
 
-        logger.debug("Deduplicating faces via single-pass scan...")
+        logger.debug("单趟扫描去除重复面...")
         (face_nodes_sorted, face_connectivity,
          occurrence_count, n_unique_faces, n_interior) = _scan_sorted_faces_numba(
             sorted_key1, sorted_max, sorted_cells, n_faces_raw

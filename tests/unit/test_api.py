@@ -219,7 +219,7 @@ class TestWritesResults:
 
 class TestResume:
     def test_missing_checkpoint(self):
-        with pytest.raises(FileNotFoundError, match="Checkpoint file not found"):
+        with pytest.raises(FileNotFoundError, match="找不到 checkpoint 文件"):
             create_api().resume_simulation("nonexistent.h5")
 
     _META = {"input_file": "case/volume_mesh.pkl", "turbulence_model": "sa", "backend": "cpu"}

@@ -45,7 +45,7 @@ def compute_wall_distance_for_solver(solver, volume_data):
     turb_model = getattr(solver, 'turb_model_name', '').lower()
     # 判据取唯一的模型分类（此前这里写死 sst/ddes/iddes/wmles/les 一份列表，新模型漏掉即静默跳过壁距）
     if not needs_wall_distance(turb_model):
-        print(f"   ℹ️  Turbulence model '{turb_model}' does not require wall distance")
+        print(f"   ℹ️  湍流模型 '{turb_model}' 不需要壁面距离")
         return
 
     if volume_data is None or not hasattr(volume_data, 'boundaries'):
@@ -53,13 +53,13 @@ def compute_wall_distance_for_solver(solver, volume_data):
             "无法访问体网格边界数据（volume_data 缺少 'boundaries' 属性），"
             f"无法为湍流模型 '{turb_model}' 计算壁面距离场。")
     try:
-        print("\n🔍 Computing wall distance field...")
+        print("\n🔍 计算壁面距离场...")
         # 壁面组按求解器自己的边界配置（含 bc_overrides）判断，与幽灵态同一个判据
         source = build_wall_distance_source(volume_data, getattr(solver, "bc_overrides", None))
         from autoflowcfd.core.fr_solver.turbulence import apply_wall_distance_source
 
         apply_wall_distance_source(solver, source)
-        print(f"   ✅ Wall distance field computed ({source.n_wall_faces} wall triangles)\n")
+        print(f"   ✅ 壁面距离场计算完成（{source.n_wall_faces} 个壁面三角形）\n")
     except click.ClickException:
         raise
     except Exception as e:

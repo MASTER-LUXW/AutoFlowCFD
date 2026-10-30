@@ -169,11 +169,11 @@ def advance_physical_step(solver, x_now, x_prev, newton_step: Callable, dt: floa
             controller.update(info["res_norm"], step_ok=step_ok, linear_converged=info["gmres_info"] == 0,
                               step_ratio=newton_step_ratio(info))
         # 每次内迭代一行：物理步的监控行要等内迭代全部结束才打印，大算例上一步可能是几十分钟
-        logger.info("[dual-time] inner %d: |G| %.3e -> %.3e | GMRES %d (rel %.1e) | theta %.3g | dtau cuts %d | CFL %s"
+        logger.info("[双时间步] 内迭代 %d：|G| %.3e -> %.3e | GMRES %d 次（相对残差 %.1e）| theta %.3g | dtau 收缩 %d 次 | CFL %s"
                     " | %.1f s"
                     % (iterations, float(info["res_norm"]), final, int(info["gmres_iters"]),
                        float(info["linear_rel_residual"]), float(info["theta"]), int(info["n_dtau_cuts"]),
-                       "%.3g" % controller.cfl_number if controller is not None else "fixed",
+                       "%.3g" % controller.cfl_number if controller is not None else "固定",
                        time.perf_counter() - t_start))
         # 线性求解连续失败：伪时间 CFL 已经在逐次减半（SER），仍然解不动说明 `a0/dt + J` 不定——物理时间
         # 步长大于最快不稳定模态的时间尺度。这种系统在伪时间里也不收敛（不稳定模态在伪时间里同样增长），

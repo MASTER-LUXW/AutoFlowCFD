@@ -72,10 +72,10 @@ class VolumeMeshGenerator:
         self.first_layer_height = first_layer_height
 
         logger.info(
-            f"VolumeMeshGenerator initialized: growth_rate={growth_rate}, "
-            f"min_cell_size={min_cell_size}m, "
-            f"max_cell_size={max_cell_size}, "
-            f"bl_layers={bl_layers}, bl_only={bl_only}"
+            f"VolumeMeshGenerator 已初始化：growth_rate={growth_rate}，"
+            f"min_cell_size={min_cell_size}m，"
+            f"max_cell_size={max_cell_size}，"
+            f"bl_layers={bl_layers}，bl_only={bl_only}"
         )
 
     def generate_from_surface(
@@ -105,8 +105,8 @@ class VolumeMeshGenerator:
         validate_bounding_box(bounding_box)
 
         logger.info(
-            f"Generating volume mesh from {len(surface_nodes)} nodes, "
-            f"{len(surface_faces)} faces..."
+            f"由 {len(surface_nodes)} 个节点、"
+            f"{len(surface_faces)} 个面生成体网格..."
         )
 
         # 曾经这里还有一个 Stage C（全局参数回退：质量门不过就把

@@ -88,9 +88,9 @@ def version(json_output: bool) -> None:
         else:
             click.echo(f"\nAutoFlowCFD v{__version__}")
             click.echo(f"{'='*40}")
-            click.echo(f"Python:   {sys.version.split()[0]}")
-            click.echo(f"Platform: {platform.system()} {platform.release()}")
-            click.echo(f"Machine:  {platform.machine()}")
+            click.echo(f"Python：{sys.version.split()[0]}")
+            click.echo(f"平台：  {platform.system()} {platform.release()}")
+            click.echo(f"机器：  {platform.machine()}")
             click.echo(f"{'='*40}")
 
     except Exception as e:
@@ -184,7 +184,7 @@ def doctor(json_output: bool) -> None:
             cp.array([1, 2, 3])
             info['gpu_status'] = 'available'
         except Exception:
-            info['gpu_status'] = 'not available'
+            info['gpu_status'] = '不可用'
             warnings.append("GPU (CUDA) 不可用。安装 CuPy 和 CUDA 工具包以获得 GPU 加速。")
 
         # 检查 CPU 核心数
@@ -223,7 +223,7 @@ def doctor(json_output: bool) -> None:
                     click.echo(f"  ⚠️  {warning}")
 
             click.echo("\n系统信息:")
-            click.echo(f"  Python:      {info.get('python_version', 'unknown')}")
+            click.echo(f"  Python：     {info.get('python_version', '未知')}")
             click.echo(f"  CPU 核心数:   {info.get('cpu_cores', 'unknown')}")
             click.echo(f"  GPU 状态:  {info.get('gpu_status', 'unknown')}")
 

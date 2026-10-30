@@ -33,11 +33,11 @@ def finalize_face_data(
     n_invalid = np.sum(occurrence_count > 2)
 
     logger.info(
-        f"Identified {n_unique_faces} unique faces from {n_faces_raw} occurrences"
+        f"识别出 {n_unique_faces} 个不同的面（共出现 {n_faces_raw} 次）"
     )
     logger.info(
-        f"Face topology: {n_interior} interior, {n_boundary} boundary, "
-        f"{n_invalid} invalid (>2 cells)"
+        f"面拓扑：内部 {n_interior}，边界 {n_boundary}，"
+        f"非法 {n_invalid}（被超过 2 个单元共享）"
     )
 
     if n_invalid > 0:
@@ -56,12 +56,12 @@ def finalize_face_data(
         bad_y = nodes.y[invalid_node_ids]
         bad_z = nodes.z[invalid_node_ids]
         logger.warning(
-            f"Invalid faces detected (n={n_invalid}), spatially bounded by "
-            f"x=[{bad_x.min():.4g}, {bad_x.max():.4g}], "
-            f"y=[{bad_y.min():.4g}, {bad_y.max():.4g}], "
-            f"z=[{bad_z.min():.4g}, {bad_z.max():.4g}]. "
-            f"This is likely due to BL extrusion at sharp corners."
-            + (" Proceeding for inspection (non-strict call)." if not strict else "")
+            f"检测到非法面（{n_invalid} 个），空间范围 "
+            f"x=[{bad_x.min():.4g}, {bad_x.max():.4g}]，"
+            f"y=[{bad_y.min():.4g}, {bad_y.max():.4g}]，"
+            f"z=[{bad_z.min():.4g}, {bad_z.max():.4g}]。"
+            f"很可能来自尖角处的边界层挤出。"
+            + ("继续以便检查（非严格调用）。" if not strict else "")
         )
         if strict:
             # 不同于网格生成和修复期间的中间/探索性调用方
@@ -74,23 +74,23 @@ def finalize_face_data(
             # 剩余的 >2 个 owner 的面是真实的、未校正的缺陷，
             # 而非瞬态的。
             raise RuntimeError(
-                f"Invalid mesh topology: {n_invalid} faces are shared by more than "
-                f"2 cells (expected exactly 1 for boundary or 2 for interior faces). "
-                f"This means the volume mesh contains overlapping/duplicate "
-                f"tetrahedra - almost certainly from the boundary-layer/core "
-                f"tetgen merge (see mesh_background.generate_hybrid_mesh). "
-                f"Solving on this mesh would silently drop flux through the "
-                f"affected faces and is not physically meaningful; regenerate "
-                f"the volume mesh (e.g. with different BL parameters) rather "
-                f"than proceeding."
+                f"网格拓扑非法：{n_invalid} 个面被超过"
+                f" 2 个单元共享（边界面应为 1 个，内部面应为 2 个）。"
+                f"说明体网格含有重叠或重复的"
+                f"四面体，几乎可以肯定来自边界层与核心区"
+                f" tetgen 的合并（见 mesh_background.generate_hybrid_mesh）。"
+                f"在这份网格上求解会静默丢失穿过"
+                f"这些面的通量，没有物理意义；请重新生成"
+                f"体网格（例如换边界层参数），"
+                f"不要继续。"
             )
 
     # 预期比例：内部为主的网格约为 2x 单元数
     expected_ratio = n_unique_faces / n_cells
-    logger.debug(f"Face-to-cell ratio: {expected_ratio:.2f} (expected ~2.0-2.5)")
+    logger.debug(f"面与单元数之比：{expected_ratio:.2f}（应约为 2.0~2.5）")
 
     # 步骤 3: 使用向量化操作计算几何属性
-    logger.debug("Computing face geometry (vectorized)...")
+    logger.debug("计算面几何（向量化）...")
     x = nodes.x
     y = nodes.y
     z = nodes.z
@@ -191,9 +191,9 @@ def finalize_face_data(
     # 校验输出
     validate_face_data(face_data, n_cells)
 
-    logger.success(
-        f"Face extraction completed: {face_data.n_interior_faces} interior, "
-        f"{face_data.n_boundary_faces} boundary faces"
+    logger.debug(
+        f"面提取完成：内部 {face_data.n_interior_faces}，"
+        f"边界 {face_data.n_boundary_faces}"
     )
 
     return face_data
@@ -223,15 +223,15 @@ def validate_face_data(face_data: FaceData, n_cells: int) -> bool:
 
     if n_referenced != n_cells:
         raise ValueError(
-            f"Face connectivity references {n_referenced} cells, "
-            f"expected {n_cells}"
+            f"面连接关系引用了 {n_referenced} 个单元，"
+            f"应为 {n_cells} 个"
         )
 
     # 检查 2: 法向向量应为单位长度（仅警告）
     normal_magnitudes = np.linalg.norm(face_data.normal, axis=1)
     n_invalid_normals = np.sum(np.abs(normal_magnitudes - 1.0) > 1e-6)
     if n_invalid_normals > 0:
-        logger.warning(f"Found {n_invalid_normals} faces with non-unit normals (magnitude != 1.0)")
+        logger.warning(f"发现 {n_invalid_normals} 个面的法向不是单位向量（模长 != 1.0）")
 
-    logger.debug("Face data validation passed")
+    logger.debug("面数据校验通过")
     return True

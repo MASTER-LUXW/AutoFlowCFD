@@ -45,7 +45,7 @@ def check_volumes(
     elif cell_type == "triangle":
         volumes_array = _qm.compute_triangle_areas(nodes, cells)
     else:
-        raise ValueError(f"Unsupported cell type: {cell_type}")
+        raise ValueError(f"不支持的单元类型：{cell_type}")
 
     negative_mask = volumes_array < 0
     report.negative_volumes = int(np.sum(negative_mask))
@@ -54,7 +54,7 @@ def check_volumes(
         preview = ", ".join(str(i) for i in bad_indices[:10].tolist())
         more = f" (+{len(bad_indices) - 10} more)" if len(bad_indices) > 10 else ""
         logger.warning(
-            f"Negative volume detected in {report.negative_volumes} cells: "
+            f"检测到 {report.negative_volumes} 个负体积单元："
             f"{preview}{more}"
         )
 

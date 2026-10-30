@@ -94,7 +94,7 @@ def distributed_mesh_load_v2(
     if get_rank() != 0:
         return _distribute_packages(None, order, n_ranks, _LOAD_TAGS), None
 
-    logger.info("Root rank loading full mesh (fully-distributed mode)...")
+    logger.info("根 rank 加载完整网格（完全分布式模式）...")
     mesh, volume_data = load_root_mesh()
     ops = generate_fr_operators(order)
     fc = mesh.face_connectivity

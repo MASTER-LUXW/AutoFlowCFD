@@ -43,9 +43,9 @@ def verify_gcl(mesh, tolerance: float = 1e-8) -> bool:
         if cell_max >= tolerance:
             n_failed += 1
 
-    logger.info(f"GCL check: max metric-identity residual = {max_residual:.6e} (tolerance={tolerance:.1e})")
+    logger.info(f"GCL 检查：度量恒等式最大残差 = {max_residual:.6e}（容差 {tolerance:.1e}）")
     if n_failed > 0:
-        logger.warning(f"GCL check failed for {n_failed}/{mesh.n_cells} cells")
+        logger.warning(f"GCL 检查未通过：{n_failed}/{mesh.n_cells} 个单元")
     return n_failed == 0
 
 
@@ -84,9 +84,9 @@ def verify_gcl_overintegrated(mesh, tolerance: float) -> bool:
     n_failed = int(np.sum(cell_max >= tolerance))
 
     logger.info(
-        f"GCL check (over-integrated, order={mesh.order}): max metric-identity "
-        f"residual = {max_residual:.6e} (tolerance={tolerance:.1e})"
+        f"GCL 检查（过积分，阶数 {mesh.order}）：度量恒等式最大"
+        f"残差 = {max_residual:.6e}（容差 {tolerance:.1e}）"
     )
     if n_failed > 0:
-        logger.warning(f"GCL check failed for {n_failed}/{mesh.n_cells} cells")
+        logger.warning(f"GCL 检查未通过：{n_failed}/{mesh.n_cells} 个单元")
     return n_failed == 0

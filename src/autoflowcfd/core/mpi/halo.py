@@ -77,10 +77,10 @@ class HaloExchange:
         self._buffers_by_shape: Dict[tuple, tuple] = {}
         main_send, main_recv = self._buffers((n_sps, n_vars), np.dtype(np.float64))
         logger.debug(
-            f"Rank {partition.rank}: Halo exchange initialized - "
-            f"{partition.n_halo} halo cells, {len(partition.neighbor_ranks)} neighbors, "
-            f"send bufs: {sum(b.size for b in main_send.values()) * 8 / 1e6:.1f} MB, "
-            f"recv bufs: {sum(b.size for b in main_recv.values()) * 8 / 1e6:.1f} MB"
+            f"Rank {partition.rank}：halo 交换已初始化——"
+            f"{partition.n_halo} 个 halo 单元，{len(partition.neighbor_ranks)} 个相邻 rank，"
+            f"发送缓冲 {sum(b.size for b in main_send.values()) * 8 / 1e6:.1f} MB，"
+            f"接收缓冲 {sum(b.size for b in main_recv.values()) * 8 / 1e6:.1f} MB"
         )
 
     def _buffers(self, cell_shape: tuple, dtype: np.dtype) -> tuple:

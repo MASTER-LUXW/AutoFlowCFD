@@ -37,8 +37,8 @@ def compute_movable_node_mask(n_nodes: int, faces: 'FaceData') -> np.ndarray:
     """
     if faces.node_connectivity is None:
         raise ValueError(
-            "faces.node_connectivity is required (see FaceExtractor.extract_faces) "
-            "to determine which nodes lie on a physical boundary"
+            "需要 faces.node_connectivity（见 FaceExtractor.extract_faces）"
+            "来判断哪些节点在物理边界上"
         )
     boundary_face_idx = faces.get_boundary_face_indices()
     boundary_nodes = np.unique(faces.node_connectivity[boundary_face_idx].ravel())
@@ -194,7 +194,7 @@ def smooth_bad_cells(
         bad_mask = _bad_cell_mask(validator, nodes, cells, faces, extra_bad_mask=extra_bad_mask)
         if not np.any(bad_mask):
             if pass_idx == 0:
-                actions.append("Stage A: mesh already within thresholds, no smoothing needed")
+                actions.append("阶段 A：网格已在阈值内，无需光顺")
             break
 
         candidate_mask = np.zeros(len(nodes), dtype=bool)
@@ -204,8 +204,8 @@ def smooth_bad_cells(
         n_bad = int(np.sum(bad_mask))
         if not np.any(candidate_mask):
             actions.append(
-                f"Stage A pass {pass_idx + 1}: {n_bad} bad cells remain, but none of "
-                f"their nodes are movable (all on a physical boundary) - stopping"
+                f"阶段 A 第 {pass_idx + 1} 趟：还剩 {n_bad} 个坏单元，但它们的"
+                f"节点都不能移动（都在物理边界上），停止"
             )
             break
 
@@ -236,19 +236,19 @@ def smooth_bad_cells(
 
         if not accepted:
             actions.append(
-                f"Stage A pass {pass_idx + 1}: no safe move found for {int(np.sum(candidate_mask))} "
-                f"candidate nodes even after damping - stopping"
+                f"阶段 A 第 {pass_idx + 1} 趟：{int(np.sum(candidate_mask))} 个"
+                f"候选节点即使阻尼后也找不到安全移动，停止"
             )
             break
 
         n_moved = int(np.sum(candidate_mask))
         nodes = nodes_trial
         actions.append(
-            f"Stage A pass {pass_idx + 1}: {n_bad} bad cells -> moved {n_moved} nodes "
-            f"(relax={relax:.3f})"
+            f"阶段 A 第 {pass_idx + 1} 趟：{n_bad} 个坏单元，移动 {n_moved} 个节点"
+            f"（relax={relax:.3f}）"
         )
 
     else:
-        actions.append(f"Stage A: reached max_passes={max_passes} limit")
+        actions.append(f"阶段 A：已达 max_passes={max_passes} 上限")
 
     return nodes, bad_mask, actions

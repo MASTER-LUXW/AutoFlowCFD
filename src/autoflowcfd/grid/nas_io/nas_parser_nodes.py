@@ -96,7 +96,7 @@ def parse_nodes_from_nas(
         node_id_to_index[node_id] = node_count
         node_count += 1
         if node_count % 10000 == 0:
-            logger.debug(f"Parsed {node_count:,} nodes...")
+            logger.debug(f"已解析 {node_count:,} 个节点...")
 
     problems: list = []                # 前若干条被丢弃的行（行号, 原文），报错时给出
 
@@ -125,7 +125,7 @@ def parse_nodes_from_nas(
                                 skipped_lines += 1
                                 _note(line_no, line_stripped)
                         except (ValueError, IndexError) as e:
-                            logger.debug(f"Invalid GRID* continuation: {line_stripped} - {e}")
+                            logger.debug(f"GRID* 续行非法：{line_stripped}：{e}")
                             parse_errors += 1
                             _note(line_no, line_stripped)
                         continue
@@ -138,7 +138,7 @@ def parse_nodes_from_nas(
                         pending_large = _large_field_first_line(line, line_stripped)
                         pending_line = (line_no, line_stripped)
                     except (ValueError, IndexError) as e:
-                        logger.debug(f"Invalid GRID* card: {line_stripped} - {e}")
+                        logger.debug(f"GRID* 卡片非法：{line_stripped}：{e}")
                         parse_errors += 1
                         _note(line_no, line_stripped)
                     continue
@@ -165,7 +165,7 @@ def parse_nodes_from_nas(
                                     _record_node(node_id, x, y, z)
                                     parsed = True
                             except (ValueError, IndexError) as e:
-                                logger.debug(f"Invalid coords: {line_stripped} - {e}")
+                                logger.debug(f"坐标非法：{line_stripped}：{e}")
 
                     if not parsed:
                         # Fixed 格式 parsing
@@ -225,12 +225,12 @@ def parse_nodes_from_nas(
                         _note(line_no, line_stripped)
 
                 except Exception as e:
-                    logger.debug(f"Error parsing GRID: {line_stripped} - {e}")
+                    logger.debug(f"解析 GRID 出错：{line_stripped}：{e}")
                     parse_errors += 1
                     _note(line_no, line_stripped)
 
     except Exception as e:
-        raise NASParseError(f"Failed to read nodes: {str(e)}") from e
+        raise NASParseError(f"读取节点失败：{str(e)}") from e
 
     if pending_large is not None:
         logger.debug(f"GRID* {pending_large[0]} 在文件末尾缺少 '*' 续行（Z 坐标）")
@@ -238,7 +238,7 @@ def parse_nodes_from_nas(
         _note(*pending_line)
 
     if node_count == 0:
-        logger.error("No valid GRID cards found")
+        logger.error("没有有效的 GRID 卡片")
         return (NodeArray(x=np.array([]), y=np.array([]), z=np.array([])), {})
 
     dropped = parse_errors + skipped_lines
@@ -248,15 +248,15 @@ def parse_nodes_from_nas(
                             f"{skipped_lines}）：{detail}")
     if duplicate_node_ids > 0:
         logger.warning(
-            f"{duplicate_node_ids} GRID cards reused an already-seen node ID; "
-            f"kept the last card's coordinates for each (Nastran convention) "
-            f"instead of creating an orphaned duplicate node"
+            f"{duplicate_node_ids} 张 GRID 卡片重复使用了已有节点号；"
+            f"按 Nastran 约定各保留最后一张的坐标，"
+            f"不创建孤立的重复节点"
         )
 
     x_array = np.array(x_coords, dtype=np.float64)
     y_array = np.array(y_coords, dtype=np.float64)
     z_array = np.array(z_coords, dtype=np.float64)
 
-    logger.info(f"Successfully parsed {node_count:,} nodes")
+    logger.debug(f"成功解析 {node_count:,} 个节点")
 
     return (NodeArray(x=x_array, y=y_array, z=z_array), node_id_to_index)

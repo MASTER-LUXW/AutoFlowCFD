@@ -45,33 +45,33 @@ class CellArray:
         # 检查连接关系形状
         if len(self.connectivity.shape) != 2:
             raise ValueError(
-                f"Connectivity must be 2D array, got shape {self.connectivity.shape}"
+                f"connectivity 必须是二维数组，实际形状 {self.connectivity.shape}"
             )
         if self.connectivity.shape[1] != 3:
             raise ValueError(
-                f"Connectivity must have 3 columns (triangular mesh), "
-                f"got {self.connectivity.shape[1]}"
+                f"connectivity 必须有 3 列（三角形网格），"
+                f"实际 {self.connectivity.shape[1]} 列"
             )
 
         # 检查单元类型形状与连接关系匹配
         if len(self.cell_type.shape) != 1:
             raise ValueError(
-                f"Cell type must be 1D array, got shape {self.cell_type.shape}"
+                f"cell_type 必须是一维数组，实际形状 {self.cell_type.shape}"
             )
         if self.cell_type.shape[0] != self.connectivity.shape[0]:
             raise ValueError(
-                f"Cell type count ({self.cell_type.shape[0]}) doesn't match "
-                f"connectivity count ({self.connectivity.shape[0]})"
+                f"cell_type 数量（{self.cell_type.shape[0]}）与 "
+                f"connectivity 数量（{self.connectivity.shape[0]}）不一致"
             )
 
         # 检查数据类型
         if self.connectivity.dtype != np.int32:
             raise ValueError(
-                f"Connectivity must be int32, got {self.connectivity.dtype}"
+                f"connectivity 必须是 int32，实际 {self.connectivity.dtype}"
             )
         if self.cell_type.dtype != np.int32:
             raise ValueError(
-                f"Cell type must be int32, got {self.cell_type.dtype}"
+                f"cell_type 必须是 int32，实际 {self.cell_type.dtype}"
             )
 
         # 确保连续内存布局
@@ -80,7 +80,7 @@ class CellArray:
         if not self.cell_type.flags['C_CONTIGUOUS']:
             self.cell_type = np.ascontiguousarray(self.cell_type)
 
-        logger.debug(f"CellArray initialized with {self.count} cells")
+        logger.debug(f"CellArray 已初始化：{self.count} 个单元")
 
     @property
     def count(self) -> int:
@@ -134,37 +134,37 @@ class TetrahedralCells:
         # 检查连接关系形状
         if len(self.connectivity.shape) != 2:
             raise ValueError(
-                f"Connectivity must be 2D array, got shape {self.connectivity.shape}"
+                f"connectivity 必须是二维数组，实际形状 {self.connectivity.shape}"
             )
         if self.connectivity.shape[1] != 4:
             raise ValueError(
-                f"Tetrahedral connectivity must have 4 columns, "
-                f"got {self.connectivity.shape[1]}"
+                f"四面体 connectivity 必须有 4 列，"
+                f"实际 {self.connectivity.shape[1]} 列"
             )
 
         # 检查体积形状与连接关系匹配
         if len(self.volumes.shape) != 1:
             raise ValueError(
-                f"Volumes must be 1D array, got shape {self.volumes.shape}"
+                f"volumes 必须是一维数组，实际形状 {self.volumes.shape}"
             )
         if self.volumes.shape[0] != self.connectivity.shape[0]:
             raise ValueError(
-                f"Volumes count ({self.volumes.shape[0]}) doesn't match "
-                f"cell count ({self.connectivity.shape[0]})"
+                f"volumes 数量（{self.volumes.shape[0]}）与 "
+                f"单元数（{self.connectivity.shape[0]}）不一致"
             )
 
         # 检查数据类型
         if self.connectivity.dtype != np.int32:
-            raise ValueError(f"Connectivity must be int32, got {self.connectivity.dtype}")
+            raise ValueError(f"connectivity 必须是 int32，实际 {self.connectivity.dtype}")
         if self.volumes.dtype != np.float64:
-            raise ValueError(f"Volumes must be float64, got {self.volumes.dtype}")
+            raise ValueError(f"volumes 必须是 float64，实际 {self.volumes.dtype}")
 
         # 验证体积为正值
         if np.any(self.volumes <= 0):
             n_negative = np.sum(self.volumes <= 0)
             raise ValueError(
-                f"All tetrahedral volumes must be positive, "
-                f"found {n_negative} non-positive volumes"
+                f"四面体体积必须全部为正，"
+                f"发现 {n_negative} 个非正体积"
             )
 
         # 确保连续内存布局
@@ -218,34 +218,34 @@ class PrismCells:
     def __post_init__(self):
         if len(self.connectivity.shape) != 2:
             raise ValueError(
-                f"Connectivity must be 2D array, got shape {self.connectivity.shape}"
+                f"connectivity 必须是二维数组，实际形状 {self.connectivity.shape}"
             )
         if self.connectivity.shape[1] != 6:
             raise ValueError(
-                f"Prism connectivity must have 6 columns, "
-                f"got {self.connectivity.shape[1]}"
+                f"棱柱 connectivity 必须有 6 列，"
+                f"实际 {self.connectivity.shape[1]} 列"
             )
 
         if len(self.volumes.shape) != 1:
             raise ValueError(
-                f"Volumes must be 1D array, got shape {self.volumes.shape}"
+                f"volumes 必须是一维数组，实际形状 {self.volumes.shape}"
             )
         if self.volumes.shape[0] != self.connectivity.shape[0]:
             raise ValueError(
-                f"Volumes count ({self.volumes.shape[0]}) doesn't match "
-                f"cell count ({self.connectivity.shape[0]})"
+                f"volumes 数量（{self.volumes.shape[0]}）与 "
+                f"单元数（{self.connectivity.shape[0]}）不一致"
             )
 
         if self.connectivity.dtype != np.int32:
-            raise ValueError(f"Connectivity must be int32, got {self.connectivity.dtype}")
+            raise ValueError(f"connectivity 必须是 int32，实际 {self.connectivity.dtype}")
         if self.volumes.dtype != np.float64:
-            raise ValueError(f"Volumes must be float64, got {self.volumes.dtype}")
+            raise ValueError(f"volumes 必须是 float64，实际 {self.volumes.dtype}")
 
         if np.any(self.volumes <= 0):
             n_negative = np.sum(self.volumes <= 0)
             raise ValueError(
-                f"All prism volumes must be positive, "
-                f"found {n_negative} non-positive volumes"
+                f"棱柱体积必须全部为正，"
+                f"发现 {n_negative} 个非正体积"
             )
 
         if not self.connectivity.flags['C_CONTIGUOUS']:

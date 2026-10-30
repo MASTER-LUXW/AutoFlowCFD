@@ -28,7 +28,7 @@ class TestNodeArray:
 
     def test_node_array_shape_mismatch(self) -> None:
         """形状不符抛 ValueError。"""
-        with pytest.raises(ValueError, match="shape mismatch"):
+        with pytest.raises(ValueError, match="形状不一致"):
             NodeArray(
                 x=np.array([0.0, 1.0], dtype=np.float64),
                 y=np.array([0.0, 0.0, 0.0], dtype=np.float64),
@@ -37,7 +37,7 @@ class TestNodeArray:
 
     def test_node_array_wrong_dtype(self) -> None:
         """dtype 不对抛 ValueError。"""
-        with pytest.raises(ValueError, match="must be float64"):
+        with pytest.raises(ValueError, match="必须是 float64"):
             NodeArray(
                 x=np.array([0.0, 1.0], dtype=np.float32),
                 y=np.array([0.0, 0.0], dtype=np.float32),
@@ -88,7 +88,7 @@ class TestCellArray:
 
     def test_cell_array_wrong_dimensions(self) -> None:
         """连接关系维数不对抛 ValueError。"""
-        with pytest.raises(ValueError, match="must be 2D array"):
+        with pytest.raises(ValueError, match="必须是二维数组"):
             CellArray(
                 connectivity=np.array([0, 1, 2], dtype=np.int32),
                 cell_type=np.array([0], dtype=np.int32)
@@ -96,7 +96,7 @@ class TestCellArray:
 
     def test_cell_array_wrong_columns(self) -> None:
         """非三角形的连接关系抛 ValueError。"""
-        with pytest.raises(ValueError, match="must have 3 columns"):
+        with pytest.raises(ValueError, match="必须有 3 列"):
             CellArray(
                 connectivity=np.array([[0, 1, 2, 3]], dtype=np.int32),
                 cell_type=np.array([0], dtype=np.int32)
@@ -104,7 +104,7 @@ class TestCellArray:
 
     def test_cell_array_count_mismatch(self) -> None:
         """数量不符抛 ValueError。"""
-        with pytest.raises(ValueError, match="doesn't match"):
+        with pytest.raises(ValueError, match="不一致"):
             CellArray(
                 connectivity=np.array([[0, 1, 2]], dtype=np.int32),
                 cell_type=np.array([0, 0], dtype=np.int32)
@@ -133,7 +133,7 @@ class TestBoundaryMap:
 
     def test_boundary_map_key_mismatch(self) -> None:
         """键不一致抛 ValueError。"""
-        with pytest.raises(ValueError, match="keys mismatch"):
+        with pytest.raises(ValueError, match="键不一致"):
             BoundaryMap(
                 groups={"inlet": np.array([0, 1], dtype=np.int32)},
                 bc_types={"outlet": "OUTLET"}
@@ -177,7 +177,7 @@ class TestGridMetadata:
 
     def test_negative_node_count(self) -> None:
         """数量为负抛 ValueError。"""
-        with pytest.raises(ValueError, match="cannot be negative"):
+        with pytest.raises(ValueError, match="不能为负"):
             GridMetadata(
                 node_count=-1,
                 cell_count=100,
@@ -265,7 +265,7 @@ class TestGridData:
             file_format="v24"
         )
 
-        with pytest.raises(ValueError, match="doesn't match"):
+        with pytest.raises(ValueError, match="不一致"):
             GridData(
                 nodes=nodes,
                 cells=cells,

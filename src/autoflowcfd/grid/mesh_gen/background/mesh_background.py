@@ -73,12 +73,12 @@ def generate_hybrid_mesh(
     try:
         if surface_boundaries is None or not surface_boundaries.groups:
             raise ValueError(
-                "generate_hybrid_mesh requires surface_boundaries with at least "
-                "one boundary group, used to classify wall-type surfaces for BL "
-                "extrusion versus the outer domain shell"
+                "generate_hybrid_mesh 需要至少含"
+                "一个边界组的 surface_boundaries，用来区分需要边界层"
+                "挤出的壁面与外部计算域壳"
             )
 
-        logger.info("Starting domain-conforming hybrid mesh generation...")
+        logger.info("开始生成贴合计算域的混合网格...")
 
         merged_nodes, prism_cells, merged_cells = _build_merged_mesh(
             surface_nodes, surface_faces, bounding_box, surface_boundaries,
@@ -92,9 +92,9 @@ def generate_hybrid_mesh(
 
         from ...schema import NodeArray, TetrahedralCells, PrismCells, GridMetadata, VolumeMeshData
 
-        logger.info("Step 4/4: Re-orienting and computing tetrahedral volumes...")
+        logger.info("步骤 4/4：重定向并计算四面体体积...")
         merged_cells = orient_tetrahedra(merged_nodes, merged_cells.astype(np.int64))
-        merged_cells, volumes = drop_degenerate_tets(merged_nodes, merged_cells, min_cell_size, "Merged mesh")
+        merged_cells, volumes = drop_degenerate_tets(merged_nodes, merged_cells, min_cell_size, "合并后网格")
 
         # 修复非流形面（参见 repair_nonmanifold_tets_with_escalation 自身
         # 文档字符串了解局部重铺/升级/兜底删除的原理）。
@@ -111,11 +111,11 @@ def generate_hybrid_mesh(
         if len(merged_nodes) != n_nodes_before_seam_merge:
             merged_cells = merged_cells.astype(np.int32)
             prism_cells = _seam_remap[prism_cells]
-            merged_cells, volumes = drop_degenerate_tets(merged_nodes, merged_cells, min_cell_size, "Seam merge")
+            merged_cells, volumes = drop_degenerate_tets(merged_nodes, merged_cells, min_cell_size, "接缝合并")
             merged_nodes, merged_cells, _nm_changed_seam = (
                 repair_nonmanifold_tets_with_escalation(
                     merged_nodes, merged_cells,
-                    context_suffix=" (post seam-merge)",
+                    context_suffix="（接缝合并后）",
                 )
             )
             if _nm_changed_seam:
@@ -130,7 +130,7 @@ def generate_hybrid_mesh(
 
         merged_cells = merged_cells.astype(np.int32)
         validator = MeshQualityValidator()
-        logger.info("Checking volume mesh quality (pre-repair)...")
+        logger.info("检查体网格质量（修复前）...")
 
         _pre_repair_node_arr = NodeArray.from_array(merged_nodes)
         pre_repair_faces = FaceExtractor.extract_faces(merged_cells, _pre_repair_node_arr)
@@ -163,7 +163,7 @@ def generate_hybrid_mesh(
             merged_cells = merged_cells.astype(np.int32)
             prism_cells = _remap[prism_cells]
 
-            merged_cells, _ = drop_degenerate_tets(merged_nodes, merged_cells, min_cell_size, "Final merge")
+            merged_cells, _ = drop_degenerate_tets(merged_nodes, merged_cells, min_cell_size, "最终合并")
 
         # 构建最终对象
         nodes_obj = NodeArray.from_array(merged_nodes)
@@ -235,6 +235,6 @@ def generate_hybrid_mesh(
     except PartialMeshReady:
         raise
     except Exception as e:
-        logger.error(f"Error in generate_hybrid_mesh: {e}")
+        logger.error(f"generate_hybrid_mesh 出错：{e}")
         traceback.print_exc()
         raise

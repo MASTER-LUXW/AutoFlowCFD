@@ -117,6 +117,6 @@ def finish_distributed(solver, output_dir: str, iterations: int, input_file: str
                                                turbulence_model, target_order=solver.order,
                                                surface_mesh=surface_mesh)
     if saved and is_root():
-        print(f"   Checkpoint saved: {saved}")
+        print(f"   checkpoint 已保存：{saved}")
     report_distributed_aerodynamic_coefficients(solver, reference_area)
     solver.cleanup()

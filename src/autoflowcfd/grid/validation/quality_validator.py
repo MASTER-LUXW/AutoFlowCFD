@@ -67,7 +67,7 @@ class MeshQualityValidator:
             'max_overlapping_cells': 0,
         }
 
-        logger.info("MeshQualityValidator initialized with default thresholds")
+        logger.debug("MeshQualityValidator 已按默认阈值初始化")
 
     def validate(
         self,
@@ -110,7 +110,7 @@ class MeshQualityValidator:
         Returns:
             MeshQualityReport 包含所有质量指标
         """
-        logger.info(f"Validating mesh quality: {len(cells)} {cell_type}s...")
+        logger.info(f"校验网格质量：{len(cells)} 个 {cell_type}...")
 
         report = MeshQualityReport(
             n_cells=len(cells),

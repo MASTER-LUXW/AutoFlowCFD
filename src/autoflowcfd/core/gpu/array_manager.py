@@ -30,12 +30,12 @@ class GPUArrayManager:
             RuntimeError: CuPy 不可用或指定设备不存在
         """
         if not gpu_available:
-            raise RuntimeError("CuPy is not available. Install with: pip install cupy-cuda12x")
+            raise RuntimeError("CuPy 不可用，请安装：pip install cupy-cuda12x")
         self._cp = get_cupy()
         self.device_id = device_id
         n_devices = self._cp.cuda.runtime.getDeviceCount()
         if device_id >= n_devices:
-            raise RuntimeError(f"GPU device {device_id} requested but only {n_devices} devices available")
+            raise RuntimeError(f"请求 GPU 设备 {device_id}，但只有 {n_devices} 个设备")
         with self._cp.cuda.Device(device_id):
             # CuPy 的默认显存池是顶层函数（`cupy.cuda` 下没有 get_default_memory_pool）
             self._mem_pool = self._cp.get_default_memory_pool()
@@ -44,8 +44,8 @@ class GPUArrayManager:
         name = props.get('name', b'unknown')
         self._device_name = name.decode() if isinstance(name, bytes) else str(name)
         self._total_memory_mb = props.get('totalGlobalMem', 0) / (1024 ** 2)
-        logger.info(f"GPUArrayManager initialized: device {device_id} ({self._device_name}), "
-                    f"{self._total_memory_mb:.0f} MB total memory")
+        logger.info(f"GPUArrayManager 已初始化：设备 {device_id}（{self._device_name}），"
+                    f"总显存 {self._total_memory_mb:.0f} MB")
 
     def upload_mesh_data(self, mesh, ops) -> Dict[str, Any]:
         """上传网格的常驻设备数据，返回新字典（换阶重传时不残留上一阶的键，例如降到 P0 后的过积分细点度量）。
@@ -66,8 +66,8 @@ class GPUArrayManager:
         data.update(prepare_ops_data(cp, ops, self.device_id))
         with cp.cuda.Device(self.device_id):
             data['cell_volumes'] = cp.asarray(mesh.cell_volumes, dtype=cp.float64)
-        logger.info(f"Mesh data uploaded to GPU: {n_cells} cells, {n_sps} SPs/cell, "
-                    f"P{mesh.n_points_1d - 1}, {n_prism} prism + {n_cells - n_prism} tet")
+        logger.info(f"网格数据已上传 GPU：{n_cells} 个单元，每单元 {n_sps} 个解点，"
+                    f"P{mesh.n_points_1d - 1}，{n_prism} 棱柱 + {n_cells - n_prism} 四面体")
         return data
 
     def get_memory_usage(self) -> Dict[str, float]:
@@ -87,4 +87,4 @@ class GPUArrayManager:
         with self._cp.cuda.Device(self.device_id) as device:
             device.synchronize()
             self._mem_pool.free_all_blocks()
-        logger.info("GPU resources cleaned up")
+        logger.info("GPU 资源已释放")

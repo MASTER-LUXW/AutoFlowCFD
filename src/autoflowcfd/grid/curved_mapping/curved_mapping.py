@@ -285,7 +285,7 @@ class CurvedMapping:
             det_j, adj_const = compute_native_tet_jacobian(cell_nodes)
             if det_j <= 0:
                 raise MeshDistortionError(
-                    f"Negative or zero Jacobian determinant detected in native tet! det(J)={det_j:.6e}."
+                    f"原生四面体的 Jacobian 行列式为负或零！det(J)={det_j:.6e}。"
                 )
             adj = np.broadcast_to(adj_const, (n_sps, 3, 3))
         elif cell_type == "prism":
@@ -302,8 +302,8 @@ class CurvedMapping:
             det_jacs, inv_jacs = batched_det_inv_3x3(np.ascontiguousarray(jac))
             if np.any(det_jacs <= 0):
                 raise MeshDistortionError(
-                    f"Negative or zero Jacobian determinant detected in "
-                    f"native prism! Min det(J) = {float(det_jacs.min()):.6e}.")
+                    f"原生棱柱的 Jacobian 行列式为负或零！"
+                    f"最小 det(J) = {float(det_jacs.min()):.6e}。")
             adj = np.zeros((n_sps, 3, 3))
             adj[:n_native] = det_jacs[:, None, None] * inv_jacs
         else:

@@ -123,7 +123,7 @@ class HighOrderMesh:
             MeshDistortionError: 任何单元在修正朝向后仍出现非正 Jacobian
                 （真正的网格畸变，不做静默兜底）
         """
-        logger.info("Initializing HighOrderMesh from VolumeMeshData...")
+        logger.info("由 VolumeMeshData 初始化 HighOrderMesh...")
 
         nodes = volume_mesh_data.nodes.get_coordinates()
 
@@ -174,7 +174,7 @@ class HighOrderMesh:
         # 下来——见 __init__ 里 cell_volumes 属性的文档。
         self.cell_volumes = self.get_all_cell_volumes()
 
-        logger.info(f"HighOrderMesh initialized: {self.n_cells} cells (all Jacobians verified positive)")
+        logger.info(f"HighOrderMesh 已初始化：{self.n_cells} 个单元（Jacobian 全部验证为正）")
 
         if boundaries is not None:
             self.boundary_faces = boundaries.faces
@@ -207,9 +207,9 @@ class HighOrderMesh:
 
             from autoflowcfd.fr.face_flux_points.merge import build_face_flux_points
 
-            logger.info("Building Flux Points geometry (owner/neighbor matching)...")
+            logger.info("构建通量点几何（owner / neighbor 匹配）...")
             self.face_flux_points = build_face_flux_points(self.face_connectivity, self)
-            logger.info(f"Flux Points geometry built for {len(self.face_flux_points)} faces")
+            logger.info(f"通量点几何已构建：{len(self.face_flux_points)} 个面")
 
             # 把修正后的朝向写回 volume_mesh_data，保证后续任何直接使用
             # connectivity 的代码（边界组匹配、可视化等）看到一致的朝向。

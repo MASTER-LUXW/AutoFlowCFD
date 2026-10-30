@@ -178,7 +178,7 @@ def update_phase_baseline(solver, res: float, baseline, report: bool = False, la
             and not getattr(solver, "_ramp_baseline_reset_done", False)):
         # 不渐变时发生在第 1 步，基准本来就是这一步，不打印
         if report and res != baseline:
-            print(f"[INFO] {label}: Production ramp complete, resetting residual baseline: {baseline:.6e} -> {res:.6e}")
+            print(f"[INFO] {label}：产生项渐变结束，重置残差基准：{baseline:.6e} -> {res:.6e}")
         baseline = res
         solver._ramp_baseline_reset_done = True
     return baseline

@@ -59,10 +59,10 @@ def export_volume_mesh_to_nas(
     if output_path.suffix.lower() != '.nas':
         output_path = output_path.with_suffix('.nas')
 
-    logger.info(f"Exporting volume mesh to NAS: {output_path}")
-    logger.info(f"  Nodes: {volume_mesh.node_count:,}")
-    logger.info(f"  Cells: {volume_mesh.cell_count:,}")
-    logger.info(f"  Total volume: {volume_mesh.total_volume:.6e} m^3")
+    logger.info(f"导出体网格到 NAS：{output_path}")
+    logger.info(f"  节点：{volume_mesh.node_count:,}")
+    logger.info(f"  单元：{volume_mesh.cell_count:,}")
+    logger.info(f"  总体积：{volume_mesh.total_volume:.6e} m^3")
 
     write_boundaries = bool(
         include_boundaries and volume_mesh.boundaries and volume_mesh.boundaries.groups
@@ -83,7 +83,7 @@ def export_volume_mesh_to_nas(
             _write_header(f, volume_mesh)
 
             # 写入节点（GRID 卡片）
-            logger.info("Writing nodes...")
+            logger.info("写入节点...")
             _write_nodes(f, volume_mesh.nodes, scale_factor)
 
             # 写入体单元。先写棱柱（BL 区域，CPENTA），再写
@@ -94,17 +94,17 @@ def export_volume_mesh_to_nas(
             # 下面的边界组单元索引直接与元素 ID 对齐，无需额外重映射。
             n_prism = 0
             if has_prisms and prism_cells is not None:
-                logger.info("Writing pentahedral (BL prism) elements...")
+                logger.info("写入五面体（边界层棱柱）单元...")
                 n_prism = _write_pentahedra(f, prism_cells.connectivity, solid_pid)
 
-            logger.info("Writing tetrahedral elements...")
+            logger.info("写入四面体单元...")
             n_tets = _write_tetrahedra(f, volume_mesh.cells.connectivity, solid_pid, start_eid=n_prism + 1)
 
             # 写入边界信息（可选）：边界面作为 CTRIA3 元素，
             # 引用每组的 PSHELL 属性，使组在 ANSA/Nastran 中
             # 实际可选，而不是空的属性定义。
             if write_boundaries:
-                logger.info("Writing boundary groups...")
+                logger.info("写入边界组...")
                 _write_boundaries(
                     f, volume_mesh, solid_pid=solid_pid, start_eid=n_prism + n_tets + 1
                 )
@@ -116,15 +116,15 @@ def export_volume_mesh_to_nas(
 
         file_size = output_path.stat().st_size / (1024 * 1024)  # MB
         logger.success(
-            f"Volume mesh exported successfully: {output_path}\n"
-            f"  File size: {file_size:.2f} MB"
+            f"体网格导出成功：{output_path}\n"
+            f"  文件大小：{file_size:.2f} MB"
         )
 
         return str(output_path)
 
     except Exception as e:
-        logger.error(f"Failed to export volume mesh: {e}")
-        raise RuntimeError(f"NAS export failed: {e}")
+        logger.error(f"体网格导出失败：{e}")
+        raise RuntimeError(f"NAS 导出失败：{e}")
 
 
 def _write_header(f, volume_mesh) -> None:
@@ -183,8 +183,8 @@ def _write_nodes(f, nodes, scale_factor: float) -> None:
             lines.append(f"GRID*   {i + 1:>16}{0:>16}{x}{y}\n*       {z}\n")
         f.writelines(lines)
         if (start_idx + batch_size) % 10000 == 0:
-            logger.debug(f"  Written {start_idx + batch_size}/{n_nodes} nodes")
-    logger.info(f"  Total nodes written: {n_nodes:,}")
+            logger.debug(f"  已写 {start_idx + batch_size}/{n_nodes} 个节点")
+    logger.info(f"  共写入节点：{n_nodes:,}")
 
 
 def _write_tetrahedra(f, connectivity: np.ndarray, solid_pid: int, start_eid: int = 1) -> int:
@@ -232,9 +232,9 @@ def _write_tetrahedra(f, connectivity: np.ndarray, solid_pid: int, start_eid: in
             f.write(line)
 
         if (start_idx + batch_size) % 10000 == 0:
-            logger.debug(f"  Written {start_idx + batch_size}/{n_tets} elements")
+            logger.debug(f"  已写 {start_idx + batch_size}/{n_tets} 个单元")
 
-    logger.info(f"  Total elements written: {n_tets:,}")
+    logger.info(f"  共写入四面体单元：{n_tets:,}")
     return n_tets
 
 
@@ -280,7 +280,7 @@ def _write_pentahedra(f, connectivity: np.ndarray, solid_pid: int, start_eid: in
             f.write(line)
 
         if (start_idx + batch_size) % 10000 == 0:
-            logger.debug(f"  Written {start_idx + batch_size}/{n_prism} elements")
+            logger.debug(f"  已写 {start_idx + batch_size}/{n_prism} 个单元")
 
-    logger.info(f"  Total pentahedral elements written: {n_prism:,}")
+    logger.info(f"  共写入五面体单元：{n_prism:,}")
     return n_prism

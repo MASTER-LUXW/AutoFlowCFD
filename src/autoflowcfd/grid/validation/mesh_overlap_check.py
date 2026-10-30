@@ -116,8 +116,8 @@ def check_face_overlap_and_proximity(
 
     if faces.node_connectivity is None:
         raise ValueError(
-            "faces.node_connectivity is required (see FaceExtractor.extract_faces) "
-            "to determine which faces share a node"
+            "需要 faces.node_connectivity（见 FaceExtractor.extract_faces）"
+            "来判断哪些面共节点"
         )
 
     owner_full = faces.connectivity[:, 0]
@@ -210,13 +210,13 @@ def check_face_overlap_and_proximity(
 
     if report.has_overlaps:
         logger.warning(
-            f"Overlap check: {report.n_overlapping_pairs} overlapping face pair(s) "
-            f"found across {len(overlap_cell_ids)} cells ({elapsed:.2f}s)"
+            f"重叠检查：{report.n_overlapping_pairs} 对重叠面，"
+            f"涉及 {len(overlap_cell_ids)} 个单元（{elapsed:.2f}s）"
         )
     else:
         logger.debug(
-            f"Overlap check: no overlapping faces found among {n_faces} faces "
-            f"({n_candidate_pairs} candidate pairs tested, {elapsed:.2f}s)"
+            f"重叠检查：{n_faces} 个面里没有重叠"
+            f"（测试 {n_candidate_pairs} 个候选对，{elapsed:.2f}s）"
         )
 
     return report

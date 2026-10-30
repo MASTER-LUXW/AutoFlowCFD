@@ -126,7 +126,7 @@ def show(config_file: str, json_output: bool) -> None:
             def enum_serializer(obj):
                 if hasattr(obj, 'value'):
                     return obj.value
-                raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+                raise TypeError(f"类型 {type(obj)} 的对象无法序列化为 JSON")
 
             click.echo(json.dumps(config_dict, indent=2, default=enum_serializer))
         else:

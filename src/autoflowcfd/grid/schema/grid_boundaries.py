@@ -81,15 +81,15 @@ class BoundaryMap:
         # groups和bc_types必须完全一致
         if group_keys != bc_keys:
             raise ValueError(
-                f"groups and bc_types keys mismatch:\n"
-                f"  In groups but not bc_types: {group_keys - bc_keys}\n"
-                f"  In bc_types but not groups: {bc_keys - group_keys}"
+                f"groups 与 bc_types 的键不一致：\n"
+                f"  在 groups 不在 bc_types：{group_keys - bc_keys}\n"
+                f"  在 bc_types 不在 groups：{bc_keys - group_keys}"
             )
 
         # property_ids应该是groups的子集（允许部分缺失）
         if not pid_keys.issubset(group_keys):
             raise ValueError(
-                f"property_ids contains unknown boundaries: {pid_keys - group_keys}"
+                f"property_ids 含未知边界：{pid_keys - group_keys}"
             )
 
         if self.faces is not None:
@@ -131,7 +131,7 @@ class BoundaryMap:
             KeyError: 边界名称不存在
         """
         if boundary_name not in self.bc_types:
-            raise KeyError(f"Boundary '{boundary_name}' not found")
+            raise KeyError(f"找不到边界 '{boundary_name}'")
         return self.bc_types[boundary_name]
 
     def get_property_id(self, boundary_name: str) -> Optional[int]:
@@ -190,7 +190,7 @@ class BoundaryMap:
             KeyError: 边界名称不存在
         """
         if boundary_name not in self.groups:
-            raise KeyError(f"Boundary '{boundary_name}' not found")
+            raise KeyError(f"找不到边界 '{boundary_name}'")
         return self.groups[boundary_name]
 
     def save_hdf5(self, group, prefix: str = "boundaries"):

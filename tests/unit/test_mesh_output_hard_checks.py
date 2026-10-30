@@ -44,7 +44,7 @@ def test_degenerate_cells_are_reported_with_global_mixed_index():
 
 def test_face_shared_by_three_cells_is_an_error():
     nodes, tets, sn, sf, sb = _cube_with_surface()
-    with pytest.raises(RuntimeError, match="shared by more than 2 cells"):
+    with pytest.raises(RuntimeError, match="被超过 2 个单元共享"):
         map_generated_boundaries(nodes, _NO_PRISMS, np.vstack([tets, tets[:1]]), sn, sf, sb)
 
 

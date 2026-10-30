@@ -193,8 +193,8 @@ def patch_nonmanifold_cavity_mixed(
 
     seed_idx = np.flatnonzero(seed)
     if len(seed_idx) == 0:
-        logger.warning("Non-manifold mixed-cavity patch: seed set empty after degenerate-face filtering - "
-                       "falling back to plain cell removal")
+        logger.warning("非流形混合空腔修补：过滤退化面后种子集为空，"
+                       "退回直接删除单元")
         return unchanged
 
     seed_pos = -np.ones(n_total, dtype=np.int64)
@@ -207,8 +207,8 @@ def patch_nonmanifold_cavity_mixed(
 
     if n_clusters > max_clusters_attempted:
         logger.warning(
-            f"Non-manifold mixed-cavity patch: {n_clusters} candidate cluster(s) found, "
-            f"capping at {max_clusters_attempted} attempts"
+            f"非流形混合空腔修补：找到 {n_clusters} 个候选簇，"
+            f"限制为 {max_clusters_attempted} 次尝试"
         )
 
     claimed = np.zeros(n_total, dtype=bool)
@@ -280,11 +280,11 @@ def patch_nonmanifold_cavity_mixed(
             n_skipped_size += 1
             continue
         if status != "ready":
-            logger.debug(f"  Cavity weld could not be made conformal ({status}), keeping original cells")
+            logger.debug(f"  空腔焊接无法做到协调（{status}），保留原单元")
             n_rejected += 1
             continue
         if len(affected) and not weld_state.orientation_preserved(nodes, affected, step):
-            logger.debug("  Cavity weld would invert a cell outside the cavity, keeping original cells")
+            logger.debug("  空腔焊接会翻转空腔外的单元，保留原单元")
             n_rejected += 1
             continue
 
@@ -295,7 +295,7 @@ def patch_nonmanifold_cavity_mixed(
         except Exception as e:
             # 只计数会让排查为什么某个 cavity retile 失败变得很困难，
             # 这里把具体异常记下来（debug 级别，不打断批量修复流程）。
-            logger.debug(f"  Cavity retile failed for cluster with {len(global_pts)} boundary points: {e}")
+            logger.debug(f"  含 {len(global_pts)} 个边界点的簇重划分失败：{e}")
             n_failed += 1
             continue
 
@@ -306,7 +306,7 @@ def patch_nonmanifold_cavity_mixed(
         # 共形：重铺的外表面必须与交给 tetgen 的边界逐面相同，否则与空腔外单元之间留缝
         # （tetgen 在边界上插 Steiner 点就会这样，前一项"边界点原样保留"看不出来）
         if not retile_is_conformal(retiled_tets, n_boundary_pts, local_faces):
-            logger.debug("  Cavity retile is not conformal with the cavity boundary, keeping original cells")
+            logger.debug("  空腔重划分与空腔边界不协调，保留原单元")
             n_failed += 1
             continue
 
@@ -323,9 +323,9 @@ def patch_nonmanifold_cavity_mixed(
         is_acceptable_fallback = (old_bad <= 2 and bad_new <= old_bad)
         if not is_improvement and not is_acceptable_fallback:
             logger.debug(
-                f"  Cavity retile of {len(cavity_idx)} cell(s) ({old_bad} bad) -> "
-                f"{len(retiled_tets)} cell(s) ({bad_new} bad) - not an improvement, "
-                f"keeping original cells"
+                f"  空腔重划分：{len(cavity_idx)} 个单元（{old_bad} 个坏单元）-> "
+                f"{len(retiled_tets)} 个单元（{bad_new} 个坏单元），没有改善，"
+                f"保留原单元"
             )
             n_rejected += 1
             continue
@@ -342,9 +342,9 @@ def patch_nonmanifold_cavity_mixed(
 
     if not accepted:
         logger.warning(
-            f"Non-manifold mixed-cavity patch: {n_clusters} cluster(s) found, none "
-            f"accepted (skipped_size={n_skipped_size}, rejected={n_rejected}, "
-            f"failed={n_failed}) - falling back to plain cell removal"
+            f"非流形混合空腔修补：找到 {n_clusters} 个簇，全部未"
+            f"采纳（skipped_size={n_skipped_size}，rejected={n_rejected}，"
+            f"failed={n_failed}），退回直接删除单元"
         )
         return unchanged
 
@@ -384,9 +384,9 @@ def patch_nonmanifold_cavity_mixed(
     n_new_cells = sum(len(r['retiled_tets']) for r in accepted)
     n_welded = int(np.sum(remap != np.arange(len(remap))))
     logger.info(
-        f"Non-manifold mixed-cavity patch: {len(accepted)}/{n_clusters} cluster(s) patched "
-        f"({n_cavity_cells_replaced} cell(s) -> {n_new_cells} local retile cell(s); "
-        f"{n_welded} node(s) welded mesh-wide; "
+        f"非流形混合空腔修补：已修补 {len(accepted)}/{n_clusters} 个簇"
+        f"（{n_cavity_cells_replaced} 个单元 -> {n_new_cells} 个局部重划分单元；"
+        f"全网格焊接 {n_welded} 个节点；"
         f"skipped_size={n_skipped_size}, rejected={n_rejected}, failed={n_failed})"
     )
     return CavityPatch(new_nodes, new_prism_cells, new_tet_cells, keep_tet_outside)

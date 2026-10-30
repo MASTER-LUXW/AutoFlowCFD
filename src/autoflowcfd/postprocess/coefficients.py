@@ -52,13 +52,13 @@ class AerodynamicCoefficients:
     def __str__(self) -> str:
         """字符串表示。"""
         return (
-            f"Aerodynamic Coefficients:\n"
-            f"  Cd (Drag):              {self.Cd:.6f}\n"
-            f"  Cl (Lift):              {self.Cl:.6f}\n"
-            f"  Cm (Pitch Moment):      {self.Cm:.6f}\n"
-            f"  Cs (Side Force):        {self.Cs:.6f}\n"
-            f"  Cy (Yaw Moment):        {self.Cy:.6f}\n"
-            f"  Cr (Roll Moment):       {self.Cr:.6f}"
+            f"气动系数：\n"
+            f"  Cd（阻力）：    {self.Cd:.6f}\n"
+            f"  Cl（升力）：    {self.Cl:.6f}\n"
+            f"  Cm（俯仰力矩）：{self.Cm:.6f}\n"
+            f"  Cs（侧力）：    {self.Cs:.6f}\n"
+            f"  Cy（偏航力矩）：{self.Cy:.6f}\n"
+            f"  Cr（滚转力矩）：{self.Cr:.6f}"
         )
 
 
@@ -95,11 +95,11 @@ class AerodynamicForces:
     def __str__(self) -> str:
         """字符串表示。"""
         return (
-            f"Aerodynamic Forces:\n"
-            f"  Drag Force:             {self.drag_force:.2f} N\n"
-            f"  Lift Force:             {self.lift_force:.2f} N\n"
-            f"  Side Force:             {self.side_force:.2f} N\n"
-            f"  Pitch Moment:           {self.pitch_moment:.2f} N·m\n"
-            f"  Yaw Moment:             {self.yaw_moment:.2f} N·m\n"
-            f"  Roll Moment:            {self.roll_moment:.2f} N·m"
+            f"气动力：\n"
+            f"  阻力：    {self.drag_force:.2f} N\n"
+            f"  升力：    {self.lift_force:.2f} N\n"
+            f"  侧力：    {self.side_force:.2f} N\n"
+            f"  俯仰力矩：{self.pitch_moment:.2f} N·m\n"
+            f"  偏航力矩：{self.yaw_moment:.2f} N·m\n"
+            f"  滚转力矩：{self.roll_moment:.2f} N·m"
         )

@@ -98,10 +98,10 @@ def prepare_solver_input(input_file: str, surface_mesh: Optional[str], units: st
     def convert():
         target = os.path.join(output_dir, VOLUME_MESH_CACHE_NAME)
         if is_nas:
-            print(f"Importing volume-mesh NAS (units={units}) -> {target}")
+            print(f"导入体网格 NAS（单位 {units}）-> {target}")
             volume_data, _ = _import_volume_nas(input_file, surface_mesh, units, validate=False, bc_types=bc_types)
         else:
-            print(f"Applying --bc-type to {input_file} -> {target}")
+            print(f"对 {input_file} 应用 --bc-type -> {target}")
             volume_data = _read_volume_pkl(input_file)
             _apply_bc_types(volume_data, bc_types)
         return save_volume_mesh_cache(volume_data, output_dir)
@@ -185,12 +185,12 @@ def load_mesh_for_solver(
     report = None
 
     if ext == '.pkl':
-        print("Detected pickle format. Loading volume mesh...")
+        print("检测到 pickle 格式，加载体网格...")
         volume_data = _read_volume_pkl(input_file)
         _apply_bc_types(volume_data, bc_types)
 
     elif ext == '.nas':
-        print("Detected volume-mesh NAS format. Parsing and attributing boundaries...")
+        print("检测到体网格 NAS 格式，解析并归属边界...")
         volume_data, report = _import_volume_nas(input_file, surface_mesh, units, validate=True, bc_types=bc_types)
 
     else:
@@ -202,7 +202,7 @@ def load_mesh_for_solver(
             f"（导入外部/ANSA 生成的体网格）产出体网格后再提交计算。"
         )
 
-    print(f"Volume mesh loaded: {volume_data.nodes.count} nodes, {volume_data.cell_count} cells")
+    print(f"体网格已加载：{volume_data.nodes.count} 个节点，{volume_data.cell_count} 个单元")
 
     # 质量门与高阶网格构造：与 Python API 共用 `grid/validation/solve_gate.py`。.nas 路径复用导入时已经跑过的质量
     # 报告，.pkl 路径在那里现场算一次——两条加载路径必须经过同一道质量门

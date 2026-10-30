@@ -68,8 +68,8 @@ def _compute_reference_area_auto(volume_data, direction=None, bc_overrides=None)
     if not (ref_area > 0.0 and np.isfinite(ref_area)):
         raise ValueError(f"物体面 {body_groups} 沿来流方向 {np.round(d, 6).tolist()} 的迎风投影面积为 {ref_area!r}"
                          "（面网格法向朝内或物体面不完整），无法作为参考面积；请检查面网格或用 --reference-area 给出")
-    logger.info(f"Auto-computed reference area of {body_groups} (projected along freestream direction "
-                f"{np.round(d, 6).tolist()}): {ref_area:.6f} m^2")
+    logger.info(f"自动计算 {body_groups} 的参考面积（沿来流方向 "
+                f"{np.round(d, 6).tolist()} 的投影）：{ref_area:.6f} m^2")
     return ref_area
 
 

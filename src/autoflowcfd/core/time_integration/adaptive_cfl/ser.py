@@ -222,7 +222,7 @@ class SERCFLController:
     def reset(self) -> None:
         """Order Continuation 换阶：新离散问题的残差量级与旧的不可比，
         回到起点重新按 SER 爬升。"""
-        logger.info(f"[SER-CFL] reset（CFL was {self.cfl_number:.3g}）")
+        logger.info(f"[SER-CFL] 重置（原 CFL {self.cfl_number:.3g}）")
         self.restart()
 
     def restart(self) -> None:

@@ -178,7 +178,7 @@ def extrude_single_layer(
     displacement = node_thickness[:, np.newaxis] * avg_normals
 
     # 挤出所有节点
-    logger.info(f"Extruding layer with thickness={thickness:.6f}...")
+    logger.info(f"挤出一层，厚度 {thickness:.6f}...")
     new_nodes[mask] += displacement[mask]
 
     return new_nodes

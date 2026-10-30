@@ -54,50 +54,50 @@ class FaceData:
         # 检查连接关系形状
         if len(self.connectivity.shape) != 2:
             raise ValueError(
-                f"Connectivity must be 2D array, got shape {self.connectivity.shape}"
+                f"connectivity 必须是二维数组，实际形状 {self.connectivity.shape}"
             )
         if self.connectivity.shape[1] != 2:
             raise ValueError(
-                f"Face connectivity must have 2 columns, "
-                f"got {self.connectivity.shape[1]}"
+                f"面 connectivity 必须有 2 列，"
+                f"实际 {self.connectivity.shape[1]} 列"
             )
 
         # 检查其他数组的形状
         if self.area.shape != (n_faces,):
             raise ValueError(
-                f"Area shape {self.area.shape} doesn't match "
-                f"connectivity count {n_faces}"
+                f"area 形状 {self.area.shape} 与 "
+                f"connectivity 数量 {n_faces} 不一致"
             )
         if self.normal.shape != (n_faces, 3):
             raise ValueError(
-                f"Normal shape {self.normal.shape} doesn't match "
-                f"connectivity count {n_faces}"
+                f"normal 形状 {self.normal.shape} 与 "
+                f"connectivity 数量 {n_faces} 不一致"
             )
         if self.center.shape != (n_faces, 3):
             raise ValueError(
-                f"Center shape {self.center.shape} doesn't match "
-                f"connectivity count {n_faces}"
+                f"center 形状 {self.center.shape} 与 "
+                f"connectivity 数量 {n_faces} 不一致"
             )
         if self._area_vectors is not None and self._area_vectors.shape != (n_faces, 3):
             raise ValueError(
-                f"Internal area_vectors shape {self._area_vectors.shape} doesn't match "
-                f"connectivity count {n_faces}"
+                f"内部 area_vectors 形状 {self._area_vectors.shape} 与 "
+                f"connectivity 数量 {n_faces} 不一致"
             )
         if self.node_connectivity is not None and self.node_connectivity.shape != (n_faces, 3):
             raise ValueError(
-                f"node_connectivity shape {self.node_connectivity.shape} doesn't match "
-                f"connectivity count {n_faces}"
+                f"node_connectivity 形状 {self.node_connectivity.shape} 与 "
+                f"connectivity 数量 {n_faces} 不一致"
             )
 
         # 检查数据类型
         if self.connectivity.dtype != np.int32:
-            raise ValueError(f"Connectivity must be int32, got {self.connectivity.dtype}")
+            raise ValueError(f"connectivity 必须是 int32，实际 {self.connectivity.dtype}")
         if self.area.dtype != np.float64:
-            raise ValueError(f"Area must be float64, got {self.area.dtype}")
+            raise ValueError(f"area 必须是 float64，实际 {self.area.dtype}")
         if self.normal.dtype != np.float64:
-            raise ValueError(f"Normal must be float64, got {self.normal.dtype}")
+            raise ValueError(f"normal 必须是 float64，实际 {self.normal.dtype}")
         if self.center.dtype != np.float64:
-            raise ValueError(f"Center must be float64, got {self.center.dtype}")
+            raise ValueError(f"center 必须是 float64，实际 {self.center.dtype}")
 
         # 面积必须为正：退化 / 零面积面说明网格有缺陷。2026-10-19（I-129）以前这里静默删除这些面（只打 warning），
         # 单元因此缺面、拓扑不封闭，下游面连接与边界识别在错误拓扑上继续

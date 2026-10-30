@@ -101,11 +101,11 @@ def _repair_mixed_mesh_post_stage_c(
                 if del_pts:
                     bbox = np.vstack(del_pts)
                     logger.warning(
-                        f"Non-manifold mixed-cavity patch: {n_prism_del} prism(s) + "
-                        f"{n_tet_del} tet(s) still unpatched after retry with a larger "
-                        f"buffer ring - deleting as a last resort (bbox min={bbox.min(axis=0)}, "
-                        f"max={bbox.max(axis=0)}); this leaves a real gap at that location, "
-                        f"not just missing volume"
+                        f"非流形混合空腔修补：{n_prism_del} 个棱柱 + "
+                        f"{n_tet_del} 个四面体在扩大缓冲环重试后仍未修补，"
+                        f"作为最后手段删除（包围盒最小 {bbox.min(axis=0)}，"
+                        f"最大 {bbox.max(axis=0)}）；这会在该处留下真实缺口，"
+                        f"不只是体积缺失"
                     )
                 prism_cells = prism_cells[prism_keep_mm]
                 merged_cells = merged_cells[tet_keep_mm]
@@ -134,9 +134,9 @@ def _repair_mixed_mesh_post_stage_c(
         if not ar_keep.all():
             n_bad_ar = int((~ar_keep).sum())
             logger.warning(
-                f"{n_bad_ar} BL prism(s) with extreme aspect ratio "
-                f"(collapsed-corner columns, max={float(prism_ar.max()):.3g}) - "
-                f"attempting local cavity patch"
+                f"{n_bad_ar} 个边界层棱柱长宽比极端"
+                f"（角点塌缩的柱，最大 {float(prism_ar.max()):.3g}），"
+                f"尝试局部空腔修补"
             )
             tet_keep_allones = np.ones(len(merged_cells), dtype=bool)
             # 保持默认 n_buffer_rings=1。cube_demo 实测（2026-10-23 I-227，`grid generate-volume` 默认参数）：1 / 2 / 4
@@ -209,6 +209,6 @@ def _repair_mixed_mesh_post_stage_c(
         # 合并重合的 Steiner 点可能让原本健康的四面体退化为（近似）零体积：与 generate_hybrid_mesh 里每次合并后
         # 同一个过滤
         merged_cells, _ = drop_degenerate_tets(merged_nodes, merged_cells, min_cell_size,
-                                               "Post-stage-c coincident-point merge")
+                                               "阶段 C 后的重合点合并")
 
     return merged_nodes, prism_cells, merged_cells, nodes_obj, mesh_changed_by_repair

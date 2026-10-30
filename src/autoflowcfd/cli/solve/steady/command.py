@@ -68,7 +68,7 @@ def solve_steady(input_file, backend, order, turbulence_model, max_iter, time_sc
     from autoflowcfd.core.mpi import is_root
 
     if is_root():
-        print("=== Starting Steady FR Simulation ===")
+        print("=== 开始稳态 FR 计算 ===")
     # .nas 体网格按 --units 导入并转存成输出目录下的米制 volume_mesh.pkl，之后全程用它
     from autoflowcfd.cli.solve.mesh_loader import prepare_solver_input
     from autoflowcfd.grid.nas_io.boundary_types import parse_bc_type_options

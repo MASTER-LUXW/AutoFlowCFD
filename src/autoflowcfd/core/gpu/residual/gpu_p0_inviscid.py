@@ -200,7 +200,7 @@ def _get_p0_kernel():
     """获取编译好的 P0 无粘残差 CUDA kernel（懒加载 + 缓存）。"""
     cp = get_cupy()
     if cp is None:
-        raise RuntimeError("CuPy is not available")
+        raise RuntimeError("CuPy 不可用")
     kernel = cp.RawKernel(
         _P0_INVISCID_CUDA_CODE,
         'p0_inviscid_residual',
@@ -248,7 +248,7 @@ def compute_inviscid_residual_p0_cupy_gpu_resident(
     """
     cp = get_cupy()
     if cp is None:
-        raise RuntimeError("CuPy is not available")
+        raise RuntimeError("CuPy 不可用")
 
     d_residual = cp.zeros((n_cells, 5), dtype=np.float64)
 

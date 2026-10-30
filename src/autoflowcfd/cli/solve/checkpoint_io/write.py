@@ -38,8 +38,8 @@ def save_results(solver, output_dir: str, quiet: bool = False):
         }, f)
 
     if not quiet:
-        print(f"✅ Results saved to: {output_dir}")
-        print(f"   - Final state: {state_path}")
+        print(f"✅ 结果已保存到：{output_dir}")
+        print(f"   - 最终状态：{state_path}")
 
 
 def write_checkpoint(
@@ -204,7 +204,7 @@ def write_checkpoint(
         extra_fields=extra_fields,
     )
     if not quiet:
-        print(f"   - Checkpoint: {path}")
+        print(f"   - checkpoint：{path}")
     return path
 
 
@@ -245,8 +245,8 @@ def periodic_checkpoint_callback(interval: int, output_dir: str, input_file: str
         try:
             write_single_node_outputs(solver, output_dir, iteration, input_file, turbulence_model, backend,
                                       surface_mesh=surface_mesh, quiet=True)
-            print(f"   [Checkpoint] iter {iteration} saved")
+            print(f"   [Checkpoint] 第 {iteration} 步已保存")
         except Exception as e:
-            print(f"   [Checkpoint] Warning: save failed at iter {iteration}: {e}")
+            print(f"   [Checkpoint] 警告：第 {iteration} 步保存失败：{e}")
 
     return callback

@@ -40,19 +40,19 @@ class GridData:
         """验证网格数据一致性"""
         if self.metadata.node_count != self.nodes.count:
             raise ValueError(
-                f"Metadata node count ({self.metadata.node_count}) doesn't match "
-                f"actual node count ({self.nodes.count})"
+                f"元数据节点数（{self.metadata.node_count}）与 "
+                f"实际节点数（{self.nodes.count}）不一致"
             )
 
         if self.metadata.cell_count != self.cells.count:
             raise ValueError(
-                f"Metadata cell count ({self.metadata.cell_count}) doesn't match "
-                f"actual cell count ({self.cells.count})"
+                f"元数据单元数（{self.metadata.cell_count}）与 "
+                f"实际单元数（{self.cells.count}）不一致"
             )
 
-        logger.info(
-            f"GridData validated: {self.metadata.node_count} nodes, "
-            f"{self.metadata.cell_count} cells"
+        logger.debug(
+            f"GridData 校验通过：{self.metadata.node_count} 个节点，"
+            f"{self.metadata.cell_count} 个单元"
         )
 
     @property
@@ -70,9 +70,9 @@ class GridData:
         try:
             import h5py
         except ImportError:
-            raise ImportError("h5py is required for HDF5 I/O. Install it with: pip install h5py")
+            raise ImportError("HDF5 读写需要 h5py，请安装：pip install h5py")
 
-        logger.info(f"Saving grid to HDF5: {filepath}")
+        logger.info(f"保存网格到 HDF5：{filepath}")
 
         with h5py.File(filepath, 'w') as f:
             # 保存 metadata
@@ -99,7 +99,7 @@ class GridData:
             # 保存 boundaries
             self.boundaries.save_hdf5(f)
 
-        logger.success(f"Grid saved to {filepath}")
+        logger.success(f"网格已保存到 {filepath}")
 
     @classmethod
     def load_hdf5(cls, filepath: str) -> 'GridData':
@@ -107,9 +107,9 @@ class GridData:
         try:
             import h5py
         except ImportError:
-            raise ImportError("h5py is required for HDF5 I/O. Install it with: pip install h5py")
+            raise ImportError("HDF5 读写需要 h5py，请安装：pip install h5py")
 
-        logger.info(f"Loading grid from HDF5: {filepath}")
+        logger.info(f"从 HDF5 加载网格：{filepath}")
 
         with h5py.File(filepath, 'r') as f:
             # 加载 metadata
@@ -142,7 +142,7 @@ class GridData:
             boundaries = BoundaryMap.load_hdf5(f)
             metadata.boundary_groups = boundaries.boundary_names
 
-        logger.success(f"Grid loaded from {filepath}")
+        logger.success(f"网格已从 {filepath} 加载")
 
         return cls(nodes=nodes, cells=cells, boundaries=boundaries, metadata=metadata)
 
@@ -187,15 +187,15 @@ class VolumeMeshData:
         """
         if self.metadata.node_count != self.nodes.count:
             raise ValueError(
-                f"Metadata node count ({self.metadata.node_count}) doesn't match "
-                f"actual node count ({self.nodes.count})"
+                f"元数据节点数（{self.metadata.node_count}）与 "
+                f"实际节点数（{self.nodes.count}）不一致"
             )
 
         total_cells = self.cells.count + (self.prism_cells.count if self.prism_cells else 0)
         if self.metadata.cell_count != total_cells:
             raise ValueError(
-                f"Metadata cell count ({self.metadata.cell_count}) doesn't match "
-                f"actual cell count ({total_cells})"
+                f"元数据单元数（{self.metadata.cell_count}）与 "
+                f"实际单元数（{total_cells}）不一致"
             )
         require_face_boundary_groups(self)
 
@@ -227,7 +227,7 @@ class VolumeMeshData:
     def ensure_faces_exist(self) -> FaceData:
         """确保面数据存在，如不存在则从体网格中提取"""
         if self.faces is None:
-            logger.info("Extracting face data from volume mesh...")
+            logger.info("从体网格提取面数据...")
             try:
                 from ..mesh_gen.extraction.face_extractor import FaceExtractor
 
@@ -258,13 +258,13 @@ class VolumeMeshData:
                     )
 
                 logger.info(
-                    f"Face extraction completed: {self.faces.count} total faces "
-                    f"({self.faces.n_interior_faces} interior, "
-                    f"{self.faces.n_boundary_faces} boundary)"
+                    f"面提取完成：共 {self.faces.count} 个面"
+                    f"（内部 {self.faces.n_interior_faces}，"
+                    f"边界 {self.faces.n_boundary_faces}）"
                 )
             except Exception as e:
-                logger.error(f"Failed to extract face data: {e}")
-                raise RuntimeError(f"Face extraction failed: {e}")
+                logger.error(f"提取面数据失败：{e}")
+                raise RuntimeError(f"面提取失败：{e}")
 
         return self.faces
 

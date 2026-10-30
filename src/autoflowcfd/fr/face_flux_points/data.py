@@ -177,8 +177,8 @@ def _prism_quad_diagonal_local(cell_node_ids: np.ndarray, quad_local_idx: Tuple[
     if edge == {v_sorted_local[0], v_sorted_local[2]}:
         return v_sorted_local[0], w_sorted_local[2]
     raise RuntimeError(
-        f"Quad bottom edge {edge} does not match any base-triangle edge from "
-        f"globally-sorted vertices {v_sorted_local} - unexpected prism connectivity."
+        f"四边形底边 {edge} 与按全局排序顶点 "
+        f"{v_sorted_local} 的底三角形任何一条边都不匹配：棱柱连接关系异常。"
     )
 
 
@@ -193,7 +193,7 @@ def _quad_half_sets(cell_node_ids: np.ndarray, quad_local_idx: Tuple[int, ...]) 
         return True, frozenset((i0, i1, i2)), frozenset((i0, i2, i3))
     if diag == {i1, i3}:
         return False, frozenset((i0, i1, i3)), frozenset((i1, i2, i3))
-    raise RuntimeError(f"Diagonal {diag} is not a valid quad diagonal of corners {quad_local_idx}")
+    raise RuntimeError(f"{diag} 不是四边形角点 {quad_local_idx} 的合法对角线")
 
 
 def _classify_half(
@@ -211,7 +211,7 @@ def _classify_half(
     if face_set == upper_global:
         return "upper", is_standard
     raise RuntimeError(
-        f"Face node set {set(face_set)} does not match either diagonal half "
-        f"({set(lower_global)} / {set(upper_global)}) of quad corners "
-        f"{[int(cell_node_ids[i]) for i in quad_local_idx]} - unexpected prism quad-face triangulation."
+        f"面节点集 {set(face_set)} 与对角半区 "
+        f"（{set(lower_global)} / {set(upper_global)}，四边形角点 "
+        f"{[int(cell_node_ids[i]) for i in quad_local_idx]}）都不匹配：棱柱四边形面的三角划分异常。"
     )

@@ -63,7 +63,7 @@ class TestTetrahedralCells:
         connectivity = np.array([[0, 1, 2, 3]], dtype=np.int32)
         volumes = np.array([-1e-6])  # Negative volume
 
-        with pytest.raises(ValueError, match="non-positive volumes"):
+        with pytest.raises(ValueError, match="非正体积"):
             TetrahedralCells(connectivity=connectivity, volumes=volumes)
 
     def test_shape_mismatch_rejection(self):
@@ -71,7 +71,7 @@ class TestTetrahedralCells:
         connectivity = np.array([[0, 1, 2, 3]], dtype=np.int32)
         volumes = np.array([1e-6, 2e-6])  # Wrong size
 
-        with pytest.raises(ValueError, match="doesn't match"):
+        with pytest.raises(ValueError, match="不一致"):
             TetrahedralCells(connectivity=connectivity, volumes=volumes)
 
 
@@ -162,7 +162,7 @@ class TestVolumeMeshData:
             file_format="volume"
         )
 
-        with pytest.raises(ValueError, match="node count"):
+        with pytest.raises(ValueError, match="节点数"):
             VolumeMeshData(
                 nodes=nodes,
                 cells=cells,

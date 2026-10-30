@@ -111,13 +111,13 @@ class _APISolveMixin:
         from autoflowcfd.core.time_integration.base import STEADY_DT
 
         config = _resolved_config(SteadyConfig, config, fields)
-        logger.info(f"Starting steady-state FR simulation: P{config.order}, {config.turbulence.value}, "
+        logger.info(f"开始稳态 FR 计算：P{config.order}，{config.turbulence.value}，"
                     f"{config.time_scheme.value}")
         result = self._run(volume_mesh, config, aoa_deg=aoa_deg, aos_deg=aos_deg, reference_area=reference_area,
                            skip_quality_check=skip_quality_check, time_accurate=False,
                            low_mach_precond=config.low_mach_precond, max_iter=config.max_iter, dt=STEADY_DT,
                            tol=config.convergence_tol)
-        logger.info(f"Simulation complete: {result.iterations} iterations, converged={result.converged}")
+        logger.info(f"计算结束：{result.iterations} 步，是否收敛={result.converged}")
         return result
 
     def run_transient(self, volume_mesh: VolumeMeshData, config: Optional[TransientConfig] = None, *,
@@ -136,8 +136,8 @@ class _APISolveMixin:
         from autoflowcfd.core.time_integration.base import TimeIntegrationScheme
 
         config = _resolved_config(TransientConfig, config, fields)
-        logger.info(f"Starting transient FR simulation: P{config.order}, {config.turbulence.value}, "
-                    f"{config.time_scheme.value}, {config.n_steps} steps x dt={config.dt}")
+        logger.info(f"开始瞬态 FR 计算：P{config.order}，{config.turbulence.value}，"
+                    f"{config.time_scheme.value}，{config.n_steps} 步 x dt={config.dt}")
         result = self._run(
             volume_mesh, config, aoa_deg=aoa_deg, aos_deg=aos_deg, reference_area=reference_area,
             skip_quality_check=skip_quality_check,
@@ -146,7 +146,7 @@ class _APISolveMixin:
             # 低马赫伪时间预处理的请求值：dual-time 不用它，显式时间精确推进强制关闭
             low_mach_precond=True, max_iter=config.n_steps, dt=config.dt, tol=0.0,
             init_checkpoint=config.init_from_checkpoint, probes=probes, force_history=force_history)
-        logger.info(f"Transient simulation complete: {result.iterations} steps")
+        logger.info(f"瞬态计算结束：{result.iterations} 步")
         return result
 
     def resume_simulation(
@@ -193,8 +193,8 @@ class _APISolveMixin:
         from autoflowcfd.core.utils.checkpoint_time import resume_time_step
 
         if not Path(checkpoint_file).exists():
-            raise FileNotFoundError(f"Checkpoint file not found: {checkpoint_file}")
-        logger.info(f"Resuming simulation from checkpoint: {checkpoint_file}")
+            raise FileNotFoundError(f"找不到 checkpoint 文件：{checkpoint_file}")
+        logger.info(f"从 checkpoint 续算：{checkpoint_file}")
         solver, iteration, metadata, volume_mesh = rebuild_from_checkpoint(
             checkpoint_file, backend=backend, surface_mesh=surface_mesh, threads=threads,
             skip_quality_check=skip_quality_check, cfl_start=cfl_start, cfl_max=cfl_max, cfl_min=cfl_min,
@@ -203,7 +203,7 @@ class _APISolveMixin:
         )
         self.solver = solver
         self.volume_mesh = volume_mesh
-        logger.info(f"State restored from checkpoint (iter={iteration})")
+        logger.info(f"已从 checkpoint 恢复状态（第 {iteration} 步）")
         if max_iter <= 0:
             from autoflowcfd.core.fr_solver.state import SolverResult
 

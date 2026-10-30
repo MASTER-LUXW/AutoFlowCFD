@@ -55,7 +55,7 @@ def parse_boundary_properties(
     Raises:
         NASParseError: 边界解析失败
     """
-    logger.info("Parsing boundary conditions from Properties...")
+    logger.info("由 Property 解析边界条件...")
 
     try:
         # 第 1 步：解析 $ANSA_NAME_COMMENT 卡片，提取 PID 到名称的映射
@@ -63,10 +63,10 @@ def parse_boundary_properties(
 
         # 若没有找到 ANSA_NAME_COMMENT，尝试直接解析 PSHELL 卡片
         if not pid_to_name:
-            logger.warning("No $ANSA_NAME_COMMENT cards found. Trying alternative parsing...")
+            logger.warning("没有 $ANSA_NAME_COMMENT 卡片，尝试备用解析...")
             pid_to_name = _parse_pshell_names(file_path, encoding)
 
-        logger.info(f"Found {len(pid_to_name)} Properties with names")
+        logger.info(f"找到 {len(pid_to_name)} 个带名称的 Property")
 
         # 第 2 步：从已解析数据构建 cell_index 到 PID 的映射
         cell_to_pid = _parse_cell_to_pid_mapping(cells_data)
@@ -93,20 +93,20 @@ def parse_boundary_properties(
             cell_groups[_UNCLASSIFIED_GROUP] = unclassified
             bc_types[_UNCLASSIFIED_GROUP] = UNSPECIFIED
             logger.warning(
-                f"{len(unclassified)} cells could not be mapped to a named "
-                f"Property (missing $ANSA_NAME_COMMENT/PSHELL name) and were "
-                f"placed in the '{_UNCLASSIFIED_GROUP}' group (type unspecified, give it with --bc-type)"
+                f"{len(unclassified)} 个单元无法映射到带名称的"
+                f" Property（缺少 $ANSA_NAME_COMMENT / PSHELL 名称），已"
+                f"放入 '{_UNCLASSIFIED_GROUP}' 组（类型未指定，用 --bc-type 给出）"
             )
         if cell_count and len(cell_to_pid) < cell_count:
             logger.warning(
-                f"Only {len(cell_to_pid)}/{cell_count} cells resolved a "
-                f"Property ID during boundary parsing; the remainder have "
-                f"no boundary group at all"
+                f"解析边界时只有 {len(cell_to_pid)}/{cell_count} 个单元"
+                f"得到 Property ID；其余单元"
+                f"没有任何边界组"
             )
 
         groups = {name: np.array(idx, dtype=np.int32) for name, idx in cell_groups.items()}
 
-        logger.info(f"Parsed {len(groups)} boundary groups")
+        logger.info(f"已解析 {len(groups)} 个边界组")
 
         return BoundaryMap(
             groups=groups,
@@ -116,7 +116,7 @@ def parse_boundary_properties(
         )
 
     except Exception as e:
-        raise NASParseError(f"Failed to parse boundaries: {str(e)}") from e
+        raise NASParseError(f"解析边界失败：{str(e)}") from e
 
 
 def _parse_property_names(file_path: str, encoding: str) -> Dict[int, str]:
@@ -146,7 +146,7 @@ def _parse_property_names(file_path: str, encoding: str) -> Dict[int, str]:
                         # 类型缺口，而不是真正的未命名属性。
                         if prop_type in _SHELL_PROPERTY_TYPES and prop_name:
                             pid_to_name[pid] = prop_name
-                            logger.debug(f"Found Property: PID={pid}, Name='{prop_name}'")
+                            logger.debug(f"找到 Property：PID={pid}，名称 '{prop_name}'")
                     except (ValueError, IndexError):
                         pass
 
@@ -239,15 +239,15 @@ def _map_properties_to_boundaries(
             groups[name].extend(pid_to_cells[pid])
             if property_ids.get(name) != pid:
                 logger.debug(
-                    f"Property '{name}' spans multiple PIDs "
-                    f"({property_ids.get(name)}, {pid}); merging cells "
-                    f"into one boundary group"
+                    f"Property '{name}' 跨多个 PID"
+                    f"（{property_ids.get(name)}，{pid}）；把单元合并"
+                    f"为一个边界组"
                 )
         else:
             groups[name] = list(pid_to_cells[pid])
             property_ids[name] = pid
         bc_types[name] = detect_boundary_type(name)
 
-        logger.debug(f"Mapped Property '{name}' (PID={pid}) to {bc_types[name]}")
+        logger.debug(f"Property '{name}'（PID={pid}）映射为 {bc_types[name]}")
 
     return groups, bc_types, property_ids

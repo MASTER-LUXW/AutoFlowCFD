@@ -22,8 +22,8 @@ def compute_gradients(U: np.ndarray, ops, mesh=None) -> np.ndarray:
     """
     if mesh is None:
         raise ValueError(
-            "compute_gradients requires `mesh` to apply the metric-term chain rule "
-            "(see core/fr_operators/gradients.py)"
+            "compute_gradients 需要 `mesh` 来施加度量项链式法则"
+            "（见 core/fr_operators/gradients.py）"
         )
     return compute_physical_gradient(U, mesh, ops)
 
@@ -32,6 +32,6 @@ def compute_scalar_gradient(scalar_field: np.ndarray, ops, mesh=None) -> np.ndar
     """标量场版本，见 compute_gradients 的说明。"""
     if mesh is None:
         raise ValueError(
-            "compute_scalar_gradient now requires `mesh` to apply the metric-term chain rule."
+            "compute_scalar_gradient 需要 `mesh` 来施加度量项链式法则。"
         )
     return compute_physical_scalar_gradient(scalar_field, mesh, ops)

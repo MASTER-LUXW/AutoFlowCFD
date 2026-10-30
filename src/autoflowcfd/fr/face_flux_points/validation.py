@@ -102,11 +102,11 @@ def validate_face_flux_point_residuals(
                 "char_length": float(char_len[idx]),
                 "relative_pct": float(rel_pct[idx]),
                 "error": (
-                    f"Newton/exact face point-location residual {float(resid[idx]):.3e} exceeds "
-                    f"warn tolerance {float(warn_tol_abs[idx]):.3e} "
-                    f"({float(rel_pct[idx]):.2f}% of local face scale {float(char_len[idx]):.3e}). "
-                    f"This indicates a genuinely non-conforming mesh face (target point not "
-                    f"actually on this cell's face) rather than a slow-convergence issue."
+                    f"面点定位残差 {float(resid[idx]):.3e} 超过"
+                    f"警告容差 {float(warn_tol_abs[idx]):.3e}"
+                    f"（占局部面尺度的 {float(rel_pct[idx]):.2f}%，尺度 {float(char_len[idx]):.3e}）。"
+                    f"说明网格面确实不协调（目标点并不"
+                    f"在该单元的面上），不是收敛慢的问题。"
                 ),
             })
         for idx in np.nonzero(tol_mask)[0]:
@@ -213,14 +213,14 @@ def validate_face_flux_point_residuals(
         with open(dump_path, "w") as fh:
             json.dump(_diagnostic_failures, fh, indent=2)
         logger.error(
-            f"{len(_diagnostic_failures)}/{n_faces} interior faces failed exact Flux-Point "
-            f"location. Full diagnostics written to {dump_path}."
+            f"{len(_diagnostic_failures)}/{n_faces} 个内部面的通量点精确定位失败"
+            f"。完整诊断已写入 {dump_path}。"
         )
         raise RuntimeError(
-            f"{len(_diagnostic_failures)}/{n_faces} interior faces failed exact Flux-Point "
-            f"location (see {dump_path} for full per-face diagnostics). This indicates either "
-            f"genuinely non-conforming mesh topology (a 'shared' 3-node face that is not "
-            f"actually a full face of both cells, e.g. a T-junction between differently-"
-            f"resolved mesh regions) or a remaining bug in the point-location algorithm - "
-            f"must be diagnosed and fixed, not silently tolerated."
+            f"{len(_diagnostic_failures)}/{n_faces} 个内部面的通量点精确定位失败"
+            f"（逐面诊断见 {dump_path}）。要么是"
+            f"网格拓扑确实不协调（'共享'的三节点面其实"
+            f"不是两个单元各自完整的面，例如不同"
+            f"分辨率网格区域之间的 T 形结点），要么是定位算法缺陷——"
+            f"必须诊断并修复，不能静默容忍。"
         )

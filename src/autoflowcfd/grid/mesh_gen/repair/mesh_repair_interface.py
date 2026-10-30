@@ -122,10 +122,10 @@ def run_stage_d_interface_repair(
         bad_cell_mask[bad_tet_local] = True
 
         logger.info(
-            f"Stage D (round {round_idx + 1}/{max_rounds}): {len(bad_tet_local)} core tet(s) "
-            f"exceed adjacent-volume-ratio threshold {threshold:.2f} against a neighbouring "
-            f"BL prism (full mixed-mesh face graph, not visible to stage A/B/B') - "
-            f"attempting local cavity retiling on the tet side only"
+            f"阶段 D（第 {round_idx + 1}/{max_rounds} 轮）：{len(bad_tet_local)} 个核心区四面体"
+            f"与相邻边界层棱柱的体积比超过阈值 {threshold:.2f}"
+            f"（基于完整混合网格面图，阶段 A/B/B' 看不到），"
+            f"尝试只在四面体一侧局部重划分空腔"
         )
 
         tet_faces = FaceExtractor.extract_faces(merged_cells.astype(np.int32), nodes_obj)
@@ -138,7 +138,7 @@ def run_stage_d_interface_repair(
             # remesh_core_cavity 没有接受任何候选空腔时原样返回同一个 cells 对象（不拷贝），身份相等是唯一精确的
             # "这一轮什么都没接受"判据。按单元数与节点数组判断是错的：多数被接受的重铺是"N 个单元 -> N 个单元、
             # 不新增内部点"，只有连接关系变了（此前因此把真实生效的重铺整体丢弃，阶段 D 从未生效）。
-            actions.append("Stage D: no cavity candidate improved quality - stopping")
+            actions.append("阶段 D：没有空腔候选能改善质量，停止")
             break
 
         merged_nodes = new_nodes

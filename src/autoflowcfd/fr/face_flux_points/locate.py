@@ -104,10 +104,10 @@ def locate_native_tet_face_point(
     warn_tol = max(1e-9, _ACCEPT_WARN_REL * scale)
     if final_resid > warn_tol:
         raise RuntimeError(
-            f"Native tet face exact point-location failed to converge: max residual {final_resid:.3e} "
-            f"({100 * final_resid / scale:.2f}% of local face scale {scale:.3e}). "
-            f"This indicates a genuinely non-conforming mesh face (target point not actually "
-            f"coplanar with this tet's face) rather than a numerical precision issue."
+            f"原生四面体面精确定位未收敛：最大残差 {final_resid:.3e}"
+            f"（占局部面尺度的 {100 * final_resid / scale:.2f}%，尺度 {scale:.3e}）。"
+            f"说明网格面确实不协调（目标点并不"
+            f"与该四面体的面共面），不是数值精度问题。"
         )
     return rst, final_resid
 
@@ -210,9 +210,9 @@ def newton_locate_on_prism_face(
     warn_tol = max(1e-9, _ACCEPT_WARN_REL * scale)
     if final_resid > warn_tol:
         raise RuntimeError(
-            f"Newton face point-location failed to converge: max residual {final_resid:.3e} "
-            f"({100 * final_resid / scale:.2f}% of local face scale {scale:.3e}). "
-            f"This indicates a genuinely non-conforming mesh face (target point not actually "
-            f"on this cell's face) rather than a slow-convergence issue."
+            f"面点 Newton 定位未收敛：最大残差 {final_resid:.3e}"
+            f"（占局部面尺度的 {100 * final_resid / scale:.2f}%，尺度 {scale:.3e}）。"
+            f"说明网格面确实不协调（目标点并不"
+            f"落在该单元的面上），不是收敛慢的问题。"
         )
     return x, final_resid

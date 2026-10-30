@@ -48,11 +48,11 @@ class PressurePSD:
             ValueError: monitor_points 为空
         """
         if not monitor_points:
-            raise ValueError("At least one monitor point required")
+            raise ValueError("至少需要一个监测点")
         self.monitor_points = monitor_points
         self.pressure_history: Dict[int, List[float]] = {i: [] for i in range(len(monitor_points))}
         self.times: List[float] = []
-        logger.info(f"PressurePSD initialized: {len(monitor_points)} monitor point(s)")
+        logger.info(f"PressurePSD 已初始化：{len(monitor_points)} 个监测点")
 
     def add_sample(self, time: float, pressures: List[float]) -> None:
         """在各监测点添加一个压力样本。
@@ -61,7 +61,7 @@ class PressurePSD:
             ValueError: 长度不匹配，或时刻不晚于上一个样本
         """
         if len(pressures) != len(self.monitor_points):
-            raise ValueError(f"Expected {len(self.monitor_points)} pressures, got {len(pressures)}")
+            raise ValueError(f"应有 {len(self.monitor_points)} 个压力值，实际 {len(pressures)} 个")
         if self.times and not time > self.times[-1]:
             raise ValueError(f"样本时刻必须严格递增：{time} 不晚于上一个样本 {self.times[-1]}")
         self.times.append(float(time))
@@ -76,7 +76,7 @@ class PressurePSD:
             ValueError: 采样不等间隔（自适应时间步、跳过的样本）——频率轴会错，必须按固定间隔采样
         """
         if len(self.times) < 2:
-            raise RuntimeError(f"Need at least 2 samples to determine the sampling interval, got {len(self.times)}")
+            raise RuntimeError(f"确定采样间隔至少需要 2 个样本，实际 {len(self.times)} 个")
         steps = np.diff(np.asarray(self.times))
         dt = float(np.median(steps))
         worst = int(np.argmax(np.abs(steps - dt)))
@@ -112,23 +112,23 @@ class PressurePSD:
         from scipy.signal import welch
 
         if point_index < 0 or point_index >= len(self.monitor_points):
-            raise IndexError(f"Point index {point_index} out of range [0, {len(self.monitor_points) - 1}]")
+            raise IndexError(f"监测点序号 {point_index} 超出范围 [0, {len(self.monitor_points) - 1}]")
         signal = np.asarray(self.pressure_history[point_index], dtype=np.float64)
         n = len(signal)
         if n < _MIN_SAMPLES:
-            raise RuntimeError(f"Insufficient samples for PSD: need ≥{_MIN_SAMPLES}, got {n}")
+            raise RuntimeError(f"PSD 样本不足：需要 ≥{_MIN_SAMPLES}，实际 {n}")
         if not 0.0 <= overlap < 1.0:
-            raise ValueError(f"overlap must be in [0, 1), got {overlap}")
+            raise ValueError(f"overlap 必须在 [0, 1) 内，实际 {overlap}")
         if nperseg is None:
             nperseg = n if n < _SINGLE_SEGMENT_BELOW else max(_MIN_SAMPLES, int(n / (1.0 + 7.0 * (1.0 - overlap))))
         if not _MIN_SAMPLES <= nperseg <= n:
-            raise ValueError(f"nperseg must be in [{_MIN_SAMPLES}, {n}], got {nperseg}")
+            raise ValueError(f"nperseg 必须在 [{_MIN_SAMPLES}, {n}] 内，实际 {nperseg}")
         dt = self.sampling_interval()
         freqs, psd = welch(signal, fs=1.0 / dt, window=window, nperseg=nperseg,
                            noverlap=int(round(overlap * nperseg)), detrend="constant", scaling="density")
         logger.info(
-            f"PSD for monitor point {point_index}: {n} samples, {nperseg}-sample {window} segments "
-            f"({overlap:.0%} overlap), f_max={freqs[-1]:.1f} Hz, df={freqs[1] - freqs[0]:.3g} Hz")
+            f"监测点 {point_index} 的 PSD：{n} 个样本，每段 {nperseg} 个样本的 {window} 窗"
+            f"（重叠 {overlap:.0%}），f_max={freqs[-1]:.1f} Hz，df={freqs[1] - freqs[0]:.3g} Hz")
         return freqs, psd
 
     def find_dominant_frequency(
@@ -146,7 +146,7 @@ class PressurePSD:
         freqs, psd = self.compute_psd(point_index, **psd_options)
         mask = (freqs >= min_freq) & (freqs <= max_freq)
         if not np.any(mask):
-            raise ValueError(f"No frequencies in range [{min_freq}, {max_freq}] Hz")
+            raise ValueError(f"[{min_freq}, {max_freq}] Hz 范围内没有频率")
         peak = int(np.argmax(np.where(mask, psd, -np.inf)))
-        logger.info(f"Dominant frequency at point {point_index}: {freqs[peak]:.2f} Hz (PSD={psd[peak]:.2e})")
+        logger.info(f"监测点 {point_index} 的主频：{freqs[peak]:.2f} Hz（PSD={psd[peak]:.2e}）")
         return float(freqs[peak]), float(psd[peak])

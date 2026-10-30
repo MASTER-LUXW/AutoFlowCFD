@@ -37,7 +37,7 @@ def _accumulate_history(case: str, grid: Optional[str], warmup_time: float, on_s
     grid_data = _load_grid_data(_locate_grid_file(case_path, grid))
     ckpt_files = _list_checkpoints(case_path)
     if not ckpt_files:
-        raise click.ClickException(f"No checkpoints found under {case_path / 'checkpoints'}")
+        raise click.ClickException(f"{case_path / 'checkpoints'} 下找不到 checkpoint")
 
     manager = CheckpointManager()
     stats = TransientStatistics(grid_data)
@@ -54,7 +54,7 @@ def _accumulate_history(case: str, grid: Optional[str], warmup_time: float, on_s
     if n_excluded == len(ckpt_files):
         raise click.ClickException(f"全部 {n_excluded} 个 checkpoint 都早于 --warmup-time={warmup_time}s")
     if n_excluded:
-        logger.info(f"Excluded {n_excluded} checkpoint(s) with time < warmup_time={warmup_time}s")
+        logger.info(f"已排除 {n_excluded} 个时间早于 warmup_time={warmup_time}s 的 checkpoint")
     return grid_data, stats
 
 
@@ -89,7 +89,7 @@ def transient_mean(case: str, grid: Optional[str], output: str, warmup_time: flo
     Examples:
         $ autoflowcfd post transient-mean --case transient_results/ --warmup-time 0.05
     """
-    logger.info(f"Computing time-averaged flow for case: {case}")
+    logger.info(f"计算时均流场，算例：{case}")
 
     try:
         coeff = {}
@@ -124,11 +124,11 @@ def transient_mean(case: str, grid: Optional[str], output: str, warmup_time: flo
         output_path = _vtk_path(output)
         _export_point_fields_vtk(output_path, grid_data, vector_fields, scalar_fields)
 
-        click.echo(f"✓ Time-averaged flow field exported: {output_path} "
-                   f"({result.num_samples} samples, {result.sampling_time:.4f}s)")
+        click.echo(f"✓ 时均流场已导出：{output_path} "
+                   f"（{result.num_samples} 个样本，{result.sampling_time:.4f}s）")
         if result.mean_coefficients:
             click.echo(
-                f"✓ Mean aerodynamic coefficients ({stats.n_coeff_samples} samples): "
+                f"✓ 时均气动系数（{stats.n_coeff_samples} 个样本）："
                 f"Cd={result.mean_coefficients['Cd']:.6f} (std={result.std_coefficients['Cd']:.6f}), "
                 f"Cl={result.mean_coefficients['Cl']:.6f} (std={result.std_coefficients['Cl']:.6f}), "
                 f"Cs={result.mean_coefficients['Cs']:.6f} (std={result.std_coefficients['Cs']:.6f})")
@@ -136,7 +136,7 @@ def transient_mean(case: str, grid: Optional[str], output: str, warmup_time: flo
     except click.ClickException:
         raise
     except Exception as e:
-        logger.error(f"Transient mean calculation failed: {e}")
+        logger.error(f"时均计算失败：{e}")
         raise click.ClickException(str(e))
 
 
@@ -156,7 +156,7 @@ def transient_rms(case: str, grid: Optional[str], output: str, warmup_time: floa
     Examples:
         $ autoflowcfd post transient-rms --case transient_results/ --warmup-time 0.05
     """
-    logger.info(f"Computing RMS fluctuations for case: {case}")
+    logger.info(f"计算 RMS 脉动，算例：{case}")
 
     try:
         grid_data, stats = _accumulate_history(case, grid, warmup_time)
@@ -172,13 +172,13 @@ def transient_rms(case: str, grid: Optional[str], output: str, warmup_time: floa
         output_path = _vtk_path(output)
         _export_point_fields_vtk(output_path, grid_data, vector_fields, scalar_fields)
 
-        click.echo(f"✓ RMS fluctuation field exported: {output_path} "
-                   f"({result.num_samples} samples, {result.sampling_time:.4f}s)")
+        click.echo(f"✓ RMS 脉动场已导出：{output_path} "
+                   f"（{result.num_samples} 个样本，{result.sampling_time:.4f}s）")
 
     except click.ClickException:
         raise
     except Exception as e:
-        logger.error(f"RMS calculation failed: {e}")
+        logger.error(f"RMS 计算失败：{e}")
         raise click.ClickException(str(e))
 
 
@@ -201,7 +201,7 @@ def transient_psd(case: str, output: str, warmup_time: float, nperseg: Optional[
         $ autoflowcfd solve transient mesh.pkl --dt 1e-4 --probe 1.5 0.0 0.5 -o transient_results/
         $ autoflowcfd post transient-psd --case transient_results/ --warmup-time 0.05
     """
-    logger.info(f"Performing PSD analysis for case: {case}")
+    logger.info(f"做 PSD 分析，算例：{case}")
 
     try:
         from autoflowcfd.core.probes import read_probe_series
@@ -226,15 +226,15 @@ def transient_psd(case: str, output: str, warmup_time: float, nperseg: Optional[
             for row_idx, freq in enumerate(freqs):
                 writer.writerow([freq] + [col[1][row_idx] for col in columns])
 
-        click.echo(f"✓ PSD written: {output_path} ({len(points)} probe(s), {int(keep.sum())} samples, "
-                   f"excluded {int((~keep).sum())} before t={warmup_time}s)")
+        click.echo(f"✓ PSD 已写入：{output_path}（{len(points)} 个探针，{int(keep.sum())} 个样本，"
+                   f"排除 {int((~keep).sum())} 个早于 t={warmup_time}s 的样本）")
         for i, p in enumerate(points):
             dom_freq, _ = psd_analyzer.find_dominant_frequency(i, min_freq=freqs[1], max_freq=freqs[-1],
                                                                nperseg=nperseg)
-            click.echo(f"  Probe {i} {tuple(p)}: dominant f={dom_freq:.2f} Hz")
+            click.echo(f"  探针 {i} {tuple(p)}：主频 f={dom_freq:.2f} Hz")
 
     except click.ClickException:
         raise
     except Exception as e:
-        logger.error(f"PSD analysis failed: {e}")
+        logger.error(f"PSD 分析失败：{e}")
         raise click.ClickException(str(e))

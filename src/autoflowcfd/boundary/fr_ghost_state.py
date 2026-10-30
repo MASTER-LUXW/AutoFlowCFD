@@ -362,7 +362,7 @@ def viscous_boundary_kind_for_config(cfg: dict) -> int:
         return VBC_DIRICHLET
     if bc_type == "OUTLET":
         return VBC_NEUMANN
-    raise ValueError(f"Unknown boundary condition type '{bc_type}'")
+    raise ValueError(f"未知的边界条件类型 '{bc_type}'")
 
 
 def build_viscous_boundary_kind(n_faces: int, is_boundary: np.ndarray, ghost_provider) -> np.ndarray:

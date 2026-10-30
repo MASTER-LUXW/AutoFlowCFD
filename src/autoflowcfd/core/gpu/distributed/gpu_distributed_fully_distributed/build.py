@@ -62,5 +62,5 @@ def build_multi_gpu_solver_from_fully_distributed_package(
         _upload_wall_geometry_compact(self, package, get_cupy(), self.device_id)
     # 边界幽灵态：root 已按全局网格构建并把 group_code 重映射到本 rank 的压缩面编号
     self._setup_state_and_boundary(package['boundary_ghost_provider'])
-    self._finish_setup("fully-distributed mode: only root rank loaded the full mesh")
+    self._finish_setup("完全分布式模式：只有根 rank 加载完整网格")
     return self

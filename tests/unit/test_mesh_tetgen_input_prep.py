@@ -39,12 +39,12 @@ class TestPreparePlcInput:
 
     def test_out_of_bounds_face_index_raises(self):
         bad_faces = np.array([[0, 1, 99]], dtype=np.int32)
-        with pytest.raises(RuntimeError, match="Invalid face indices"):
+        with pytest.raises(RuntimeError, match="面索引非法"):
             prepare_plc_input(_CUBE_POINTS, bad_faces)
 
     def test_negative_face_index_raises(self):
         bad_faces = np.array([[0, 1, -1]], dtype=np.int32)
-        with pytest.raises(RuntimeError, match="Invalid face indices"):
+        with pytest.raises(RuntimeError, match="面索引非法"):
             prepare_plc_input(_CUBE_POINTS, bad_faces)
 
     def test_degenerate_face_is_removed(self):

@@ -115,9 +115,9 @@ class _CFLUpdateMixin(_CFLGatesMixin):
                 self._res_window.clear()
                 if abs(self.cfl_number - old_cfl) > 1e-10:
                     logger.info(
-                        f"[AdaptiveCFL] Step {self._step_count}: "
+                        f"[自适应 CFL] 第 {self._step_count} 步："
                         f"CFL {old_cfl:.3f} → {self.cfl_number:.3f} "
-                        f"(crawl, ratio={ratio:.3f})"
+                        f"（缓增，比值 {ratio:.3f}）"
                     )
             self._prev_residual = current_residual
             return self.cfl_number
@@ -250,8 +250,8 @@ class _CFLUpdateMixin(_CFLGatesMixin):
                 # 彼此不一致的真实疏漏，不是三处案例中特意如此设计。
                 if abs(self.cfl_number - old_cfl) > 1e-10:
                     logger.info(
-                        f"[AdaptiveCFL] Step {self._step_count}: CFL {old_cfl:.3f} → "
-                        f"{self.cfl_number:.3f} ({label}, ratio={ratio:.3f})"
+                        f"[自适应 CFL] 第 {self._step_count} 步：CFL {old_cfl:.3f} → "
+                        f"{self.cfl_number:.3f}（{label}，比值 {ratio:.3f}）"
                     )
             self._prev_residual = current_residual
             return self.cfl_number
@@ -284,8 +284,8 @@ class _CFLUpdateMixin(_CFLGatesMixin):
             self._res_window.clear()
             if abs(self.cfl_number - old_cfl) > 1e-10:
                 logger.info(
-                    f"[AdaptiveCFL] Step {self._step_count}: CFL {old_cfl:.3f} → "
-                    f"{self.cfl_number:.3f} (grow, ratio={ratio:.3f})"
+                    f"[自适应 CFL] 第 {self._step_count} 步：CFL {old_cfl:.3f} → "
+                    f"{self.cfl_number:.3f}（增长，比值 {ratio:.3f}）"
                 )
 
         self._prev_residual = current_residual

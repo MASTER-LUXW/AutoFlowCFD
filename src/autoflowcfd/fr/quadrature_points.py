@@ -52,7 +52,7 @@ def gauss_lobatto(n: int) -> Tuple[np.ndarray, np.ndarray]:
         weights: 求积权重
     """
     if n < 2:
-        raise ValueError("Gauss-Lobatto requires at least 2 points")
+        raise ValueError("Gauss-Lobatto 至少需要 2 个点")
 
     # 使用 Chebyshev 节点作为初值进行 Newton-Raphson 迭代
     points = np.cos(np.pi * np.arange(n) / (n - 1))

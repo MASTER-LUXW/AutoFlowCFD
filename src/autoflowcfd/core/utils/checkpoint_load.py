@@ -129,7 +129,7 @@ _NOT_METADATA = ("config_hash",)
 def _open(checkpoint_path) -> Path:
     checkpoint_path = Path(checkpoint_path)
     if not checkpoint_path.exists():
-        raise FileNotFoundError(f"Checkpoint file not found: {checkpoint_path}")
+        raise FileNotFoundError(f"找不到 checkpoint 文件：{checkpoint_path}")
     return checkpoint_path
 
 
@@ -180,7 +180,7 @@ def load_checkpoint(checkpoint_path: Union[str, Path]) -> Tuple[np.ndarray, dict
         ValueError: 布局不符（棱柱基、解点存储布局、P4+ 四面体节点集）
     """
     checkpoint_path = _open(checkpoint_path)
-    logger.info(f"Loading checkpoint: {checkpoint_path}")
+    logger.info(f"加载 checkpoint：{checkpoint_path}")
     with h5py.File(checkpoint_path, 'r') as f:
         iteration, metadata = _read_metadata(f, checkpoint_path)
         sol_group = f["solution"]
@@ -190,8 +190,8 @@ def load_checkpoint(checkpoint_path: Union[str, Path]) -> Tuple[np.ndarray, dict
         if fields:
             metadata['fields'] = fields
         history = _read_history(f)
-    logger.info(f"Checkpoint loaded: {checkpoint_path} (iteration {iteration}, solution {solution.shape}, "
-                f"{len(history.get('iterations', []))} history entries)")
+    logger.info(f"checkpoint 已加载：{checkpoint_path}（第 {iteration} 步，解 {solution.shape}，"
+                f"{len(history.get('iterations', []))} 条历史记录）")
     return solution, history, iteration, metadata
 
 

@@ -121,7 +121,7 @@ def remesh_core_cavity(
 
     seed = bad_cell_mask
     if not np.any(seed):
-        actions.append("Stage B': no bad cells - skipping")
+        actions.append("阶段 B'：没有坏单元，跳过")
         return nodes, cells, bad_cell_mask, actions
 
     interior_mask = faces.connectivity[:, 1] >= 0
@@ -166,14 +166,14 @@ def remesh_core_cavity(
 
     if not accepted:
         actions.append(
-            f"Stage B': {n_clusters} candidate cavity cluster(s) found, "
-            f"none accepted (skipped_size={n_skipped_size}, rejected={n_rejected}, "
-            f"failed={n_failed}, skipped_budget={n_skipped_budget})"
+            f"阶段 B'：找到 {n_clusters} 个候选空腔簇，"
+            f"全部未采纳（skipped_size={n_skipped_size}，rejected={n_rejected}，"
+            f"failed={n_failed}，skipped_budget={n_skipped_budget}）"
         )
         logger.info(
-            f"Stage B': 0/{n_clusters} cavity cluster(s) remeshed "
-            f"(skipped_size={n_skipped_size}, rejected={n_rejected}, "
-            f"failed={n_failed}, skipped_budget={n_skipped_budget}; {elapsed:.1f} s)"
+            f"阶段 B'：0/{n_clusters} 个空腔簇已重划分"
+            f"（skipped_size={n_skipped_size}，rejected={n_rejected}，"
+            f"failed={n_failed}，skipped_budget={n_skipped_budget}；{elapsed:.1f} s）"
         )
         return nodes, cells, bad_cell_mask, actions
 
@@ -206,9 +206,9 @@ def remesh_core_cavity(
         interior_start += len(new_interior_nodes)
 
         actions.append(
-            f"Stage B': cavity of {len(res['cavity_idx'])} cells "
-            f"({res['old_bad']} bad) -> retiled into {len(new_tets_global)} cells "
-            f"({res['bad_new']} bad), {len(new_interior_nodes)} new interior point(s)"
+            f"阶段 B'：{len(res['cavity_idx'])} 个单元的空腔"
+            f"（{res['old_bad']} 个坏单元）重划分为 {len(new_tets_global)} 个单元"
+            f"（{res['bad_new']} 个坏单元），新增 {len(new_interior_nodes)} 个内部点"
         )
 
     new_nodes = np.vstack(new_nodes_parts)
@@ -248,14 +248,14 @@ def remesh_core_cavity(
         keep = repair_nonmanifold_cells(new_nodes, new_cells)
         if not keep.all():
             n_removed = int(np.size(keep) - np.count_nonzero(keep))
-            actions.append(f"Stage B': removed {n_removed} non-manifold cell(s) introduced by cavity splicing")
+            actions.append(f"阶段 B'：移除空腔拼接引入的 {n_removed} 个非流形单元")
             new_cells = new_cells[keep]
             new_bad_cell_mask = new_bad_cell_mask[keep]
 
     logger.info(
-        f"Stage B': {len(accepted)}/{n_clusters} cavity cluster(s) remeshed "
-        f"(skipped_size={n_skipped_size}, rejected={n_rejected}, "
-        f"failed={n_failed}, skipped_budget={n_skipped_budget}; {elapsed:.1f} s)"
+        f"阶段 B'：{len(accepted)}/{n_clusters} 个空腔簇已重划分"
+        f"（skipped_size={n_skipped_size}，rejected={n_rejected}，"
+        f"failed={n_failed}，skipped_budget={n_skipped_budget}；{elapsed:.1f} s）"
     )
 
     return new_nodes, new_cells, new_bad_cell_mask, actions

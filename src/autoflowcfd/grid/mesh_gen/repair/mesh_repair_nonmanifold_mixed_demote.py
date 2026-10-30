@@ -126,11 +126,11 @@ def demote_invalid_prisms_to_tets(
             two_tets = _split_collapsed_corner_to_2_tets(prism_cells[rows], c)
             tet_parts.append(two_tets)
         logger.warning(
-            f"{int(clean_single_collapse.sum())} prism(s) with a single collapsed "
-            f"corner (v_i == w_i, invalid as a CPENTA record) - demoting to "
-            f"{2 * int(clean_single_collapse.sum())} plain tet(s) via exact "
-            f"quad-pyramid decomposition (no discarded degenerate piece, "
-            f"volumes stay balanced - see _split_collapsed_corner_to_2_tets docstring)"
+            f"{int(clean_single_collapse.sum())} 个棱柱有单个塌缩"
+            f"角点（v_i == w_i，不是合法的 CPENTA 记录），降级为"
+            f" {2 * int(clean_single_collapse.sum())} 个四面体，用精确的"
+            f"四棱锥分解（不丢弃退化部分，"
+            f"体积保持平衡，见 _split_collapsed_corner_to_2_tets 文档）"
         )
 
     if messy.any():
@@ -143,10 +143,10 @@ def demote_invalid_prisms_to_tets(
         )
         valid_tets = split_tets[~degenerate]
         logger.warning(
-            f"{len(bad_idx)} prism(s) with an unexpected duplicate-vertex pattern "
-            f"(not a single clean corner collapse) - falling back to generic "
-            f"3-way split + discard-the-degenerate-one, demoting to "
-            f"{len(valid_tets)} plain tet(s)"
+            f"{len(bad_idx)} 个棱柱的重复顶点模式异常"
+            f"（不是单个干净的角点塌缩），退回通用的"
+            f"三分割并丢弃退化部分，降级为"
+            f" {len(valid_tets)} 个四面体"
         )
         tet_parts.append(valid_tets)
 

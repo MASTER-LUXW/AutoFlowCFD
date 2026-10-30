@@ -60,8 +60,8 @@ def _build_merged_mesh_with_bl(
     from .mesh_background_merge import OVERSIZED_TET_FACTOR, CORE_FILL_VOLUME_CAP_FRACTION
 
     logger.info(
-        f"Step 2/4: Extruding BL layers from {len(extrude_faces)} faces "
-        f"(groups: {extruded_groups})..."
+        f"步骤 2/4：从 {len(extrude_faces)} 个面挤出边界层"
+        f"（边界组：{extruded_groups}）..."
     )
     n_surface_nodes = len(surface_nodes)
     taper_scale = build_seam_taper_scale(n_surface_nodes, extrude_faces, core_faces)
@@ -148,13 +148,13 @@ def _build_merged_mesh_with_bl(
         topology_faces,
         min_cell_size=min_cell_size,
     )
-    logger.info(f"  BL mesh: {len(bl_nodes)} nodes, {len(bl_prisms)} prism cells")
+    logger.info(f"  边界层网格：{len(bl_nodes)} 个节点，{len(bl_prisms)} 个棱柱")
 
     if export_bl_only:
         # bl_prisms 只索引 BL 阶段前缀的节点（见上方 convert_layers_to_prisms 的切片），导出也只带这一段
         _stop_with_partial_mesh(
             bl_nodes[:bl_split_offset + nodes_per_layer], bl_prisms, np.empty((0, 4), dtype=bl_prisms.dtype),
-            "BL-only (extruded boundary-layer prisms)",
+            "只有边界层（挤出的边界层棱柱）",
             surface_nodes, surface_faces, surface_boundaries,
         )
 
@@ -166,7 +166,7 @@ def _build_merged_mesh_with_bl(
     outer_nodes = bl_nodes[outer_offset:outer_offset + nodes_per_layer]
     bl_outer_surface = bl_layer_conn[-1]
     if not np.issubdtype(bl_outer_surface.dtype, np.integer):
-        logger.warning(f"bl_outer_surface dtype is {bl_outer_surface.dtype}, converting to int64")
+        logger.warning(f"bl_outer_surface 的类型是 {bl_outer_surface.dtype}，转换为 int64")
         bl_outer_surface = bl_outer_surface.astype(np.int64)
 
     # --- 直接从 BL 自身的真实外表面填充，完全没有独立的过渡阶段
@@ -188,8 +188,8 @@ def _build_merged_mesh_with_bl(
     # 一次非结构化、梯度的 tetgen 填充现在覆盖整个剩余体积（以前的
     # "过渡"只是这同一个梯度填充的近壁部分，不再是结构上不同的区域）。
     logger.info(
-        f"Step 3/4: Tetrahedralizing core volume "
-        f"({len(core_faces)} core-only faces + BL outer surface)..."
+        f"步骤 3/4：核心区四面体化"
+        f"（{len(core_faces)} 个核心区面 + 边界层外表面）..."
     )
     core_plc_points = outer_nodes.copy()
     core_plc_faces = np.vstack([topology_faces, core_faces])
@@ -212,7 +212,7 @@ def _build_merged_mesh_with_bl(
         background_points = generate_core_background_points(
             core_plc_points, core_plc_faces, target_edge_length
         )
-        logger.info(f"TetGen constraint: target_edge_length={target_edge_length:.4f}m, "
+        logger.info(f"TetGen 约束：target_edge_length={target_edge_length:.4f}m，"
                     f"volume_cap={volume_cap_fraction}")
 
     def _fill(extra_points):
@@ -230,16 +230,16 @@ def _build_merged_mesh_with_bl(
     n_core_boundary = len(core_plc_points)
     if not (len(core_nodes) >= n_core_boundary and np.array_equal(core_nodes[:n_core_boundary], core_plc_points)):
         raise RuntimeError(
-            "Core tetgen fill did not preserve its own fixed (real BL "
-            "outer surface) boundary verbatim despite "
-            "force_preserve_boundary=True - the BL/core splice below "
-            "assumes point-for-point preservation and cannot proceed "
-            "safely"
+            "核心区 tetgen 填充没有原样保留固定边界（真实的边界层"
+            "外表面），尽管设了 "
+            "force_preserve_boundary=True；后续边界层与核心区的拼接"
+            "要求逐点保留，无法"
+            "安全继续"
         )
     if export_core_only:
         _stop_with_partial_mesh(
             core_nodes, np.empty((0, 6), dtype=core_tets.dtype), core_tets,
-            "core-only (tetgen core fill from the real BL outer surface)",
+            "只有核心区（由真实边界层外表面出发的 tetgen 填充）",
             surface_nodes, surface_faces, surface_boundaries,
         )
 
@@ -259,9 +259,9 @@ def _build_merged_mesh_with_bl(
     prism_cells = bl_prisms
     tet_cells = core_tets_remapped
     logger.info(
-        f"  Merged mesh: {len(merged_nodes)} nodes, "
-        f"{len(prism_cells) + len(tet_cells)} cells "
-        f"({len(prism_cells)} BL prisms + {len(tet_cells)} core tets)"
+        f"  合并后网格：{len(merged_nodes)} 个节点，"
+        f"{len(prism_cells) + len(tet_cells)} 个单元"
+        f"（{len(prism_cells)} 边界层棱柱 + {len(tet_cells)} 核心区四面体）"
     )
 
     return merged_nodes, prism_cells, tet_cells

@@ -28,7 +28,7 @@ def write_boundaries(
     """
     boundaries = volume_mesh.boundaries
     if not boundaries.groups:
-        logger.warning("No boundary groups found, skipping boundary export")
+        logger.warning("没有边界组，跳过边界导出")
         return
 
     faces_by_group = boundaries.faces
@@ -62,7 +62,7 @@ def write_boundaries(
         pid_counter += 1
         mid_counter += 1
 
-    logger.info(f"  Boundary face elements written: {eid_counter - start_eid:,}")
+    logger.info(f"  已写入边界面单元：{eid_counter - start_eid:,}")
 
     # 写入体网格的 PSOLID 卡片（PID 由调用方预留，
     # 不会与上面写入的 PSHELL PID 冲突）
@@ -99,4 +99,4 @@ def write_boundaries(
     f.write("$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$\n")
     f.write("$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$\n")
 
-    logger.info(f"  Boundary groups written: {len(faces_by_group)}")
+    logger.info(f"  已写入边界组：{len(faces_by_group)}")

@@ -113,31 +113,31 @@ def generate_volume(
 
     if bl_only and core_only:
         raise click.ClickException(
-            "--bl-only and --core-only are mutually exclusive - each stops "
-            "the pipeline at a different stage"
+            "--bl-only 与 --core-only 互斥："
+            "两者让流程停在不同阶段"
         )
 
-    logger.info(f"Generating volume mesh: {input_file}")
+    logger.info(f"生成体网格：{input_file}")
 
     try:
         from autoflowcfd.grid.nas_io.boundary_types import parse_bc_type_options
         parser = NASParser(input_file, units=units, bc_types=parse_bc_type_options(bc_type))
 
-        logger.info("Step 1/4: Parsing surface mesh...")
+        logger.info("步骤 1/4：解析面网格...")
         surface_grid = parser.parse()
         if parser.resolved_units is None:
             raise RuntimeError("NASParser.parse 之后坐标单位仍未确定")
         export_scale = 1.0 / SCALE_TO_METERS[parser.resolved_units]
 
-        logger.info("Step 2/4: Validating surface mesh quality...")
+        logger.info("步骤 2/4：校验面网格质量...")
         surface_report = GridValidator(surface_grid).validate()
         if not surface_report['passed']:
             logger.warning(
-                "Surface mesh quality validation failed; "
-                "continuing with volume mesh generation anyway"
+                "面网格质量校验未通过；"
+                "仍继续生成体网格"
             )
 
-        logger.info("Step 3/4: Generating volume mesh (BL extrusion + background)...")
+        logger.info("步骤 3/4：生成体网格（边界层挤出 + 背景网格）...")
         # 直接复用上面 Step 1 解析出的 surface_grid
         volume_mesh = parser.generate_volume_mesh_from_surface(
             surface_grid,
@@ -155,7 +155,7 @@ def generate_volume(
 
         quality_report = None
         if not skip_quality_report:
-            logger.info("Validating volume mesh quality...")
+            logger.info("校验体网格质量...")
             quality_report = MeshQualityValidator().validate_volume_mesh(volume_mesh)
             # 修复 Stage A/B（grid/mesh_gen/repair/mesh_repair.py）在上面生成体网格的过程中已经跑完——这里只展示
             # 结果，不是导出门槛：无论通过与否都照常写出体网格，否则真正修不好的 case（例如尖锐凸角，见
@@ -172,7 +172,7 @@ def generate_volume(
                     "在迭代开始前仍会执行这道质量门，除非同样给出 --skip-quality-check。"
                 )
 
-        logger.info("Step 4/4: Exporting volume mesh to NAS...")
+        logger.info("步骤 4/4：导出体网格到 NAS...")
         # 导出单位与输入面网格相同（内部坐标为米）：用同一个 --units 读回时几何不变
         output_path = export_volume_mesh_to_nas(volume_mesh, output, scale_factor=export_scale)
 
@@ -181,7 +181,7 @@ def generate_volume(
         pkl_output = Path(output).with_suffix('.pkl')
         with open(pkl_output, 'wb') as f:
             pickle.dump(volume_mesh, f)
-        logger.info(f"Volume mesh cache saved: {pkl_output}")
+        logger.info(f"体网格缓存已保存：{pkl_output}")
 
         boundary_names = list(volume_mesh.boundaries.groups.keys())
         result = {
@@ -200,14 +200,14 @@ def generate_volume(
         if json_output:
             click.echo(json.dumps(result, indent=2))
         else:
-            click.echo(f"\nVolume Mesh Generated: {Path(input_file).name}")
+            click.echo(f"\n体网格已生成：{Path(input_file).name}")
             click.echo("=" * 50)
-            click.echo(f"Nodes: {volume_mesh.node_count:,}")
-            click.echo(f"Cells: {volume_mesh.cell_count:,}")
-            click.echo(f"Total volume: {volume_mesh.total_volume:.6e} m^3")
-            click.echo(f"Boundary groups: {', '.join(boundary_names)}")
-            click.echo(f"\n✓ Exported to: {output_path}")
-            click.echo(f"✓ Cache saved to: {pkl_output}")
+            click.echo(f"节点：{volume_mesh.node_count:,}")
+            click.echo(f"单元：{volume_mesh.cell_count:,}")
+            click.echo(f"总体积：{volume_mesh.total_volume:.6e} m^3")
+            click.echo(f"边界组：{', '.join(boundary_names)}")
+            click.echo(f"\n✓ 已导出到：{output_path}")
+            click.echo(f"✓ 缓存已保存到：{pkl_output}")
 
     except PartialMeshReady as done:
         partial_path = export_volume_mesh_to_nas(done.mesh, output, scale_factor=export_scale)
@@ -215,9 +215,9 @@ def generate_volume(
             click.echo(json.dumps({"command": "grid.generate-volume", "status": "partial",
                                    "stage": done.label, "output_file": partial_path}, indent=2))
         else:
-            click.echo(f"\n✓ {done.label} mesh exported to: {partial_path}")
+            click.echo(f"\n✓ {done.label} 网格已导出到：{partial_path}")
     except Exception as e:
-        logger.error(f"Volume mesh generation failed: {e}")
+        logger.error(f"体网格生成失败：{e}")
         if json_output:
             error_result = {
                 "command": "grid.generate-volume",
@@ -225,7 +225,7 @@ def generate_volume(
                 "error": str(e)
             }
             click.echo(json.dumps(error_result, indent=2))
-        raise click.ClickException(f"Volume mesh generation failed: {e}")
+        raise click.ClickException(f"体网格生成失败：{e}")
 
 
 @click.command(name="import-volume")
@@ -297,7 +297,7 @@ def import_volume(
     from autoflowcfd.grid.mesh_gen.utils.mesh_external_import import import_external_volume_mesh
     from autoflowcfd.grid.nas_io.boundary_types import parse_bc_type_options
 
-    logger.info(f"Importing external volume mesh: {volume_mesh_file}")
+    logger.info(f"导入外部体网格：{volume_mesh_file}")
 
     try:
         volume_mesh, report = import_external_volume_mesh(
@@ -330,23 +330,23 @@ def import_volume(
         if json_output:
             click.echo(json.dumps(result, indent=2))
         else:
-            click.echo(f"\nImported: {Path(volume_mesh_file).name}")
+            click.echo(f"\n已导入：{Path(volume_mesh_file).name}")
             click.echo("=" * 50)
-            click.echo(f"Nodes: {volume_mesh.node_count:,}")
-            click.echo(f"Cells: {volume_mesh.cell_count:,}")
-            click.echo(f"Total volume: {volume_mesh.total_volume:.6e} m^3")
-            click.echo(f"Boundary groups: {', '.join(result['boundary_groups'])}")
-            click.echo(f"Quality gate: {'PASSED' if report.passed else 'FAILED'}")
-            click.echo(f"\n✓ Saved to: {output_path}")
+            click.echo(f"节点：{volume_mesh.node_count:,}")
+            click.echo(f"单元：{volume_mesh.cell_count:,}")
+            click.echo(f"总体积：{volume_mesh.total_volume:.6e} m^3")
+            click.echo(f"边界组：{', '.join(result['boundary_groups'])}")
+            click.echo(f"质量门：{'通过' if report.passed else '未通过'}")
+            click.echo(f"\n✓ 已保存到：{output_path}")
             if not report.passed:
                 click.echo(
-                    "✗ Quality gate failed (see report above) - "
-                    "'solve steady'/'transient' will still enforce this before solving, "
-                    "unless --skip-quality-check is passed there too"
+                    "✗ 质量门未通过（见上方报告）："
+                    "'solve steady' / 'transient' 求解前仍会强制检查，"
+                    "除非同样传 --skip-quality-check"
                 )
 
     except Exception as e:
-        logger.error(f"External volume mesh import failed: {e}")
+        logger.error(f"外部体网格导入失败：{e}")
         if json_output:
             error_result = {
                 "command": "grid.import-volume",
@@ -354,4 +354,4 @@ def import_volume(
                 "error": str(e),
             }
             click.echo(json.dumps(error_result, indent=2))
-        raise click.ClickException(f"External volume mesh import failed: {e}")
+        raise click.ClickException(f"外部体网格导入失败：{e}")

@@ -215,27 +215,27 @@ def fill_core_volume(
     log = logger.info if verbose else (lambda *_a, **_k: None)
 
     log(
-        f"Tetrahedralizing core volume: {len(points)} boundary points, "
-        f"{len(faces)} boundary faces (tetgen, nobisect={force_nobisect}, "
-        f"minratio={minratio:.1f}, mindihedral={mindihedral:.1f})..."
+        f"核心区四面体化：{len(points)} 个边界点，"
+        f"{len(faces)} 个边界面（tetgen，nobisect={force_nobisect}，"
+        f"minratio={minratio:.1f}，mindihedral={mindihedral:.1f}）..."
     )
 
     tgen = tetgen.TetGen(points, faces)
     if holes:
         for hole_pt in holes:
             tgen.add_hole(hole_pt)
-        log(f"Marked {len(holes)} tetgen hole seed(s) for isolated embedded solids")
+        log(f"为孤立内嵌实体标记 {len(holes)} 个 tetgen 孔洞种子")
     # 只要有 regions 就注册，与 force_nobisect 无关（见下方
     # regionattrib/varvolume 注释了解为何 -Y 不与之冲突）。
     if regions:
         for seed_pt, region_id, maxvol in regions:
             tgen.add_region(region_id, seed_pt, maxvol)
-        log(f"Marked {len(regions)} graded max-cell-size region(s)")
+        log(f"标记 {len(regions)} 个最大单元尺寸渐变区")
 
     steinerleft = estimate_steinerleft(points, regions)
     # 锐角模型需要更多 Steiner 点：预算至少 50 万
     steinerleft = max(steinerleft, 500_000)
-    log(f"Steiner-point budget: {steinerleft:,}")
+    log(f"Steiner 点预算：{steinerleft:,}")
 
     try:
         nodes, elems, _attr, _markers = tgen.tetrahedralize(
@@ -277,12 +277,12 @@ def fill_core_volume(
 
     if not conformal:
         logger.warning(
-            "tetgen did not preserve all boundary points verbatim "
-            "(likely near-duplicate/degenerate input facets); "
-            "falling back to coincident-point stitching"
+            "tetgen 没有原样保留全部边界点"
+            "（很可能是输入面片近重复或退化）；"
+            "退回重合点缝合"
         )
         nodes, elems, _remap = dedupe_coincident_points(nodes, elems)
 
-    log(f"Core tetrahedralization complete: {len(nodes)} nodes, {len(elems)} tets")
+    log(f"核心区四面体化完成：{len(nodes)} 个节点，{len(elems)} 个四面体")
 
     return nodes.astype(np.float64), elems.astype(np.int64)

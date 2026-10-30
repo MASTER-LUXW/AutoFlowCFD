@@ -35,7 +35,7 @@ class GPUTurbulenceSST(SSTModelFR):
             k_inf / omega_inf: 来流湍动能 / 比耗散率（由 Tu/VR 推导，见 `fr_solver/turbulence/init.py`）
         """
         if not gpu_available:
-            raise RuntimeError("CuPy required for GPU turbulence model")
+            raise RuntimeError("GPU 湍流模型需要 CuPy")
         cp = get_cupy()
         self.device_id = device_id
         with cp.cuda.Device(device_id):
