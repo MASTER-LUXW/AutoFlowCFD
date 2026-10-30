@@ -7,10 +7,14 @@ y+ 极小，Spalding 律退化为 u+ = y+，tau_w = mu U / 1e-8，等于刚性�
 """
 
 from tests.unit._boundary_physics import ghost_provider
+import math
+
 import numpy as np
 import pytest
 
-from autoflowcfd.core.turbulence.wall_model.law import KAPPA, B_LOG, solve_u_plus, spalding_y_plus, wall_shear_stress
+from autoflowcfd.core.turbulence.wall_model.law import (
+    KAPPA, B_LOG, solve_u_plus, spalding_y_plus, wall_shear_stress, wall_shear_stress_linearization,
+)
 
 LX, H, LZ = 0.4, 0.1, 0.08
 NY = 3
@@ -38,6 +42,71 @@ def test_spalding_limits():
         u_log = np.log(y_plus) / KAPPA + B_LOG
         y_spalding, _ = spalding_y_plus(np, np.array([u_log]))
         assert y_spalding[0] == pytest.approx(y_plus, rel=rel)
+
+
+def _exact_tail(x: float) -> float:
+    """`e^x - 1 - x - x^2/2 - x^3/6` 的独立参照（级数逐项求和，小 x 上没有相消）。"""
+    term = x ** 4 / 24.0
+    terms = [term]
+    for n in range(5, 40):
+        term *= x / n
+        terms.append(term)
+    return math.fsum(terms)
+
+
+@pytest.mark.parametrize("x", [1e-20, 1e-16, 1e-10, 1e-5, 1e-3, 9.99e-3, 1.001e-2, 0.05, 0.3, 1.0])
+def test_spalding_tail_is_accurate_at_small_arguments(x):
+    """小 u+ 上 y+ 相对精度到机器精度，且展开与直接相减在分界处连续。"""
+    u = np.array([x / KAPPA])
+    y_plus, _ = spalding_y_plus(np, u, KAPPA, B_LOG)
+    want = float(u[0]) + math.exp(-KAPPA * B_LOG) * _exact_tail(x)
+    assert abs(float(y_plus[0]) - want) <= 4e-16 * want
+
+
+def test_solve_u_plus_covers_the_whole_range_of_re_y():
+    """切向速度只剩舍入的壁面点（钝体迎风面，Re_y 低到 1e-29）与其余点同样解到相对精度，不报未收敛。"""
+    re_y = 10.0 ** np.linspace(-300, 12, 6241)
+    u, n_bad = solve_u_plus(np, re_y)
+    assert n_bad == 0
+    y_plus, _ = spalding_y_plus(np, u)
+    assert np.max(np.abs(u * y_plus - re_y) / re_y) < 1e-12
+    tiny = re_y < 1e-14
+    np.testing.assert_allclose(u[tiny], np.sqrt(re_y[tiny]), rtol=1e-14)
+
+
+def test_solve_u_plus_exact_perfect_squares_do_not_jump():
+    """初值 sqrt(Re_y) 恰为精确根（g = 0，步长为零）：不能按"落在区间外"跳到区间中点。"""
+    re_y = 4.0 ** -np.arange(20.0, 300.0)
+    u, n_bad = solve_u_plus(np, re_y)
+    assert n_bad == 0
+    np.testing.assert_array_equal(u, np.sqrt(re_y))
+
+
+def test_solve_u_plus_does_not_depend_on_the_batch():
+    """一批里混有收敛慢的点时，已收敛的点继续迭代也不被弹开。"""
+    rng = np.random.default_rng(4)
+    re_y = np.concatenate([10.0 ** rng.uniform(-40, 12, 20000), np.zeros(10)])
+    rng.shuffle(re_y)
+    u_all, n_bad = solve_u_plus(np, re_y)
+    assert n_bad == 0
+    pick = rng.integers(0, re_y.size, 300)
+    single = np.array([solve_u_plus(np, re_y[[k]])[0][0] for k in pick])
+    np.testing.assert_allclose(u_all[pick], single, rtol=1e-13)
+
+
+def test_roundoff_tangential_velocity_gives_viscous_sublayer_stress():
+    """切向速度是舍入量级（迎风面均匀来流）：剪应力就是粘性底层 mu U / y，线性化同样有限。"""
+    y, rho, mu = 1e-3, 1.225, 1.8e-5
+    u_t = np.array([[1e-31, 0.0, 0.0], [0.0, 4e-15, 0.0], [0.0, 0.0, 0.0], [3e-28, -4e-28, 0.0]])
+    n = u_t.shape[0]
+    tau, y_plus = wall_shear_stress(np, u_t, np.full(n, y), np.full(n, rho), np.full(n, mu / rho))
+    np.testing.assert_allclose(tau, -mu / y * u_t, rtol=1e-13, atol=0.0)
+    assert np.all(np.isfinite(y_plus))
+    tau2, dtau_du, dtau_drho = wall_shear_stress_linearization(np, u_t, np.full(n, y), np.full(n, rho), mu)
+    np.testing.assert_allclose(tau2, tau, rtol=1e-13, atol=0.0)
+    np.testing.assert_allclose(dtau_du, np.broadcast_to(-mu / y * np.eye(3), (n, 3, 3)), rtol=1e-10,
+                               atol=1e-14 * mu / y)
+    assert np.all(np.isfinite(dtau_drho))
 
 
 def test_traction_opposes_tangential_velocity_and_recovers_u_tau():
