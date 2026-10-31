@@ -1,6 +1,7 @@
 """AutoFlowCFD V2.0 - 块 ILU 档的预处理构造（本地多层 / 块 ILU，分布式再叠全局粗校正）。
 
-`BlockJacobiCache`（`block_jacobi.py`）在块 ILU 档（有面邻居耦合块）时把构造交给这里：
+`BlockJacobiCache`（`block_jacobi.py`）在块 ILU 档（有面邻居耦合块）时把构造交给这里，块 Jacobi 档粗校正的粗层
+（`cell_coarse.py`，同一种块结构）也是：
 
 * 本 rank 有粗层可做（`preconditioner_hierarchy` 非空）时用多层预处理，否则用块 ILU 本身；
 * 分布式（`CoarseCommContext.n_ranks > 1`）时外面再叠一层全局粗校正（`global_coarse.py`）；
@@ -23,10 +24,10 @@ class CoarsePreconditionerFactory:
     __slots__ = ("high_order", "ctx", "row_weights", "_hierarchy", "_space")
 
     def __init__(self, high_order: bool, ctx: Optional[CoarseCommContext] = None, row_weights=None):
-        """`row_weights`：主机 `(n_cells, n_sps)` 限制权重（`cell_coarse.py` 模块文档"限制权重"），P>=1
-        （`high_order`）构造预处理时必须已给出（`make`）。"""
+        """`row_weights`：主机 `(n_cells, n_sps)` 限制权重（`multilevel.py` 模块文档"p 层的限制权重"），P>=1
+        （`high_order`）构造预处理时必须已给出（`make`）；粗校正的 P0 层（`cell_coarse.py`）也给出，P0 细层为 None。"""
         self.high_order = bool(high_order)
-        self.row_weights = row_weights if self.high_order else None
+        self.row_weights = row_weights
         self.ctx = ctx if ctx is not None and ctx.n_ranks > 1 else None
         self._hierarchy = None
         self._space: Optional[GlobalCoarseSpace] = None
@@ -58,19 +59,23 @@ class CoarsePreconditionerFactory:
         return CrossRankCoupling(blocks, struct.n_real.size, space.gid_compact.size)
 
     def make(self, jac, struct, cross: Optional[CrossRankCoupling], dtau_flat):
+        diag, off = flatten_cell_blocks(jac)
+        return self.make_flat(diag, off, jac.n_sps, struct, cross, dtau_flat)
+
+    def make_flat(self, diag, off, n_sps: int, struct, cross: Optional[CrossRankCoupling], dtau_flat):
+        """同 `make`，对角块已是扁平存储（`block_ilu.flatten_cell_blocks`）。"""
         if self.high_order and self.row_weights is None:
             raise ValueError("P>=1 的多层 / 全局粗校正需要解点层的限制权重（row_weights）")
-        diag, off = flatten_cell_blocks(jac)
         hier = self.hierarchy(struct)
 
         def local(dtau):
             if hier:
-                return MultilevelPreconditioner(diag, off, struct, hier, dtau, jac.n_sps, self.row_weights)
-            return BlockILUPreconditioner(diag, off, struct, dtau, jac.n_sps)
+                return MultilevelPreconditioner(diag, off, struct, hier, dtau, n_sps, self.row_weights)
+            return BlockILUPreconditioner(diag, off, struct, dtau, n_sps)
 
         if self.ctx is None:
             return local(dtau_flat)
         if cross is None:
             raise ValueError("分布式块 ILU 档的全局粗校正需要跨 rank 耦合块（`cross_coupling` 的结果）")
         return GlobalCoarseCorrection(self._global_space(struct), local, diag, off, struct, cross, dtau_flat,
-                                      jac.n_sps, self.row_weights)
+                                      n_sps, self.row_weights)

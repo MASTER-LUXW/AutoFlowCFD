@@ -325,15 +325,16 @@ def add_face_blocks_color(face_indices, K_prism, K_tet, slot, n_prism, n_real_pr
                           owner_face_op, neighbor_face_op, ref_area_weight, E_nat, lift_nat,
                           ip_length, mu, Pr, Pr_t, c_ip, mach_ref,
                           cross_offset, cross_data, cross_col,
-                          coarse_pair, coarse_rw, coarse_gamma, use_gamma, coarse_out, coarse_col):
+                          coarse_offset, coarse_data, project_prism, project_tet, prolong_prism, prolong_tet,
+                          det, coarse_gamma, use_gamma, coarse_col):
     """一个颜色组内全部面的块贡献：对角部分累加到 `K_prism` / `K_tet`（float32）；
     `cross_offset` 非空（形状 `(n_faces, 2, 3)`）时耦合块写入 `cross_data`
     （扁平 float32，槽位偏移见 `coupling.py::cross_layout`），列单元写入 `cross_col`；
-    `coarse_pair` 非空时耦合块当场约化成单元对 5x5 粗块累加到 `coarse_out`（`coarse.py` 模块文档，
-    `coarse_rw/coarse_gamma` 见 `transform.py::coarse_reduce_slot`），列单元写入 `coarse_col`。
+    `coarse_offset` 非空时耦合块当场约化成粗块累加到 `coarse_data`（`coarse.py` 模块文档，投影 / 延拓与
+    `det/coarse_gamma` 见 `transform.py::coarse_reduce_slot`），列单元写入 `coarse_col`。
     """
     want_cross = cross_offset.shape[0] > 0
-    want_coarse = coarse_pair.shape[0] > 0
+    want_coarse = coarse_offset.shape[0] > 0
     side_cross = want_cross or want_coarse       # 两者都要界面核算出耦合块（numba：调用参数里不能有内联控制流）
     for fi in prange(face_indices.shape[0]):
         f = face_indices[fi]
@@ -409,13 +410,16 @@ def add_face_blocks_color(face_indices, K_prism, K_tet, slot, n_prism, n_real_pr
                                     pos += 1
             if want_coarse:
                 for src in range(N_CROSS_SOURCES):
-                    p = coarse_pair[f, side, src]
-                    if p < 0:
+                    pos = coarse_offset[f, side, src]
+                    if pos < 0:
                         continue
                     y = cross_cells[src]
                     coarse_col[f, side, src] = y
                     if y < 0:
                         continue
-                    n_y = n_real_prism if y < n_prism else n_real_tet
+                    y_prism = y < n_prism
+                    n_y = n_real_prism if y_prism else n_real_tet
                     g_c = coarse_gamma[c] if use_gamma else coarse_gamma[0]
-                    coarse_reduce_slot(cross[src], n, n_y, coarse_rw[c], g_c, use_gamma, Q[y], coarse_out[p])
+                    coarse_reduce_slot(cross[src], n, n_y, project_prism if is_p else project_tet,
+                                       prolong_prism if y_prism else prolong_tet, det[c], g_c, use_gamma, Q[y],
+                                       coarse_data, pos)

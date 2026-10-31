@@ -120,6 +120,14 @@ def real_sps_per_cell(order: int) -> Tuple[int, int]:
     return native_prism_n_real_sps(order), native_tet_n_real_sps(order)
 
 
+def order_of_real_sps(n_real_prism: int, n_real_tet: int) -> int:
+    """由每单元真实解点数反解阶数（`real_sps_per_cell` 的逆）。"""
+    for p in range(16):
+        if real_sps_per_cell(p) == (n_real_prism, n_real_tet):
+            return p
+    raise ValueError(f"每单元真实自由度 ({n_real_prism}, {n_real_tet}) 不对应任何阶数")
+
+
 def sps_width(order: int) -> int:
     """每单元解点的存储宽度（全部 `(n_cells, n_sps[, ...])` 场的 SP 轴长度），唯一定义。
 

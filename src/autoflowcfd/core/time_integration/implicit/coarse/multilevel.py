@@ -26,9 +26,14 @@ P>=1 先做一层 p 粗化（每单元一个节点：单元内全部真实解点
 ## p 层的限制权重
 
 细层的行是逐解点残差（单位体积上的量），p 层把一个单元的全部真实解点限制成一个节点：不加权求和（`P^T`）让
-各解点等权，与单元积分不相称。p 层改用单元级粗校正的同一组限制权重（合计为单元体积的均匀权重，`cell_coarse.py`
-模块文档"限制权重"）`R = P^T diag(w)`、`A_1 = R A_0 P`，粗层的行都是单元积分这同一种量；之后的聚合层是节点层，
-`R = P^T`。
+各解点等权，与单元积分不相称。p 层改用限制权重 `R = P^T diag(w)`、`A_1 = R A_0 P`（`w` 合计为单元体积：真实解点上
+的均匀权重，就是正性限制器给 Newton 残差范数的那一组 `norm_weights`），粗层的行都是单元积分这同一种量；之后的
+聚合层是节点层，`R = P^T`。合计为单元体积而不是取 1：粗层 K 循环的内层 GMRES 在粗层残差的 2 范数里最小化，各单元的
+行须是同一种量。
+
+单元积分权重（解点求积权重 x det J）不用：P2 四面体顶点是 -V/20，负权重让 `R` 不再是正的平均；P2 棱柱三角形顶点是
+0。2026-10-31 同一线性系统（cube_demo 粗网格 P2 第 390 步状态，只平均流）对照棱柱积分权重 + 四面体均匀：CFL 2000
+GMRES 68 次对 74 次，CFL 8000 都用满 200 次（0.305 对 0.289），没有实质差别，留一条规则。
 
 2026-10-25 方柱 SA P2 薄片（2.46 万棱柱，平均流与湍流都是本档），从同一状态出发的稳态 Newton 首步（同一线性
 系统）GMRES 次数：
@@ -38,8 +43,8 @@ P>=1 先做一层 p 粗化（每单元一个节点：单元内全部真实解点
     5e4         44      34
     5e5        102      58（第二步：313 次停在 0.12 / 263 次达到容差）
 
-小 CFL 下两者相同，大 CFL 下全局慢模态主导时加权明显更好。细层上没有 p 层（P0、或单元级粗矩阵本身就是细层）
-时不加权。
+小 CFL 下两者相同，大 CFL 下全局慢模态主导时加权明显更好。P0 细层没有 p 层，不加权（多层在 P0 上的验证数据都是
+该口径）；块 Jacobi 档粗校正的粗层（`cell_coarse.py`）按粗层权重 `P^T w` 加权。
 
 ## 作用：K 循环（Notay & Vassilevski 2008）
 
@@ -157,7 +162,7 @@ class MultilevelPreconditioner(PseudoTransientDiagonal):
                  row_weights=None):
         """`diag/off`：细层对角块（`block_ilu.flatten_cell_blocks`）；`hierarchy`：
         `preconditioner_hierarchy` 的结果（至少一层）；`row_weights`：细层 `(n_cells, n_sps)` 限制权重（模块文档
-        "p 层的限制权重"），None 为不加权（细层已是节点层）。"""
+        "p 层的限制权重"），None 为不加权。"""
         from scipy.sparse.linalg import splu
 
         from autoflowcfd.core.utils.array_module import array_module

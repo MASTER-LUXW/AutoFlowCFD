@@ -185,8 +185,8 @@ def test_multi_gpu_coupled_steps_match_single_machine(pair):
 
 
 def test_multi_gpu_coupled_steps_in_the_cell_coarse_tier(pair, monkeypatch):
-    """平均流在块 Jacobi + 单元级粗校正档（`two+cc`，块 ILU 内存估计抬到放不下、固定可用内存）：多 GPU 侧粗块走
-    装配器分布式分支（限制权重放进紧凑空间、`select_coarse_rows` 拆 rank 内 / 跨 rank）与数组模块的限制 / 延拓。
+    """平均流在块 Jacobi + 粗校正档（`two+cc`，块 ILU 内存估计抬到放不下、固定可用内存）：多 GPU 侧粗层块走
+    装配器分布式分支（`select_rows` 拆 rank 内 / 跨 rank）与数组模块的限制 / 延拓。
     判据同单 GPU 的同名用例（`test_gpu_coupled_nk_step.py`）：块 Jacobi 的 cupy 分支 float32 矩阵乘使方向在
     forcing 容差内与 CPU 不同。实测 3 步后状态差 / 更新量：不带粗校正的纯 two 档最大 8.8e-4，two+cc 最大 1.4e-3
     （粗层 K 循环非线性，略有放大；SA 槽道的横向速度分量），接线错误给出 O(1)。判 GMRES 次数相同、残差范数一致到
@@ -196,7 +196,10 @@ def test_multi_gpu_coupled_steps_in_the_cell_coarse_tier(pair, monkeypatch):
     from autoflowcfd.core.time_integration.implicit.newton.coupled_step import step_coupled_newton
     from autoflowcfd.core.utils import system_memory
 
-    monkeypatch.setattr(bb, "estimate_ilu_bytes", lambda *a, **k: 2 ** 60)
+    # 只让解点层的块 ILU 放不下；粗校正的粗层（本算例 P1 细层：每单元一个节点）也按块 ILU 估内存，不受影响
+    ilu_bytes = bb.estimate_ilu_bytes
+    monkeypatch.setattr(bb, "estimate_ilu_bytes", lambda n_p, n_t, r_p, r_t, nv: (
+        2 ** 60 if max(r_p, r_t) > 1 else ilu_bytes(n_p, n_t, r_p, r_t, nv)))
     monkeypatch.setattr(system_memory, "available_bytes", lambda xp: 16 * 2 ** 30)
     single, g = pair
     dtau = np.asarray(single._compute_local_time_step()).reshape(-1)
@@ -211,4 +214,4 @@ def test_multi_gpu_coupled_steps_in_the_cell_coarse_tier(pair, monkeypatch):
     assert np.all(diff <= 5e-3 * update + 1e-12 * np.abs(U0).max(axis=(0, 1))), (diff, update)
     for s in (single, g):
         cache = s._newton_block_precond
-        assert cache.plan.mean == "two+cc" and cache._coarse_matrix is not None
+        assert cache.plan.mean == "two+cc" and cache.correction.struct is not None

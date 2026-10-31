@@ -44,6 +44,7 @@ from autoflowcfd.core.fr_residual.inviscid import conserved_to_primitive
 from autoflowcfd.core.fr_residual.inviscid_kernel import compute_boundary_ghost_states
 from autoflowcfd.core.fr_residual.viscous_flux import compute_temperature
 from autoflowcfd.core.fr_residual.viscous_flux.constants import PRANDTL, PRANDTL_TURBULENT
+from autoflowcfd.fr.coarse_transfer import coarse_order_transfer, coarse_real_sps
 from autoflowcfd.fr.native_padding import real_sps_per_cell
 
 from .artificial_viscosity import add_scalar_coupling_kron_gamma, add_scalar_kron_gamma, artificial_diffusion_blocks
@@ -119,11 +120,10 @@ def _ghost_perturbations(flat, Q, provider):
 
 
 def assemble_mean_flow_blocks(ctx: MeanFlowLinearization, U, residual=None, want_coupling: bool = False,
-                              coarse_weights=None):
+                              want_coarse: bool = False):
     """返回 `(blocks_prism, blocks_tet)`（float32，`CellBlockJacobian` 布局）；
-    `want_coupling` 时再返回面邻居耦合块 `CouplingBlocks`（`coupling.py`，块 ILU 用）；`coarse_weights`
-    （`(n_cells, n_sps)` 限制权重）给出时再返回单元级粗块 `CoarseBlocks`（`coarse.py`，块 Jacobi 档的粗校正用，
-    不存完整耦合块；两者不同时装配）。
+    `want_coupling` 时再返回面邻居耦合块 `CouplingBlocks`（`coupling.py`，块 ILU 用）；`want_coarse` 时再返回粗层块
+    `(diag_prism, diag_tet, CouplingBlocks)`（`coarse.py`，块 Jacobi 档的粗校正用，不存完整耦合块；两者不同时装配）。
 
     Args:
         U: `(n_cells, n_sps, >=5)` 守恒变量（本 rank 的全部单元，含分布式 halo）。
@@ -184,24 +184,25 @@ def assemble_mean_flow_blocks(ctx: MeanFlowLinearization, U, residual=None, want
         cross_offset = np.zeros((0, 2, 3), dtype=np.int64)
         cross_data = np.zeros(0, dtype=np.float32)
         cross_col = cross_offset
-    want_coarse = coarse_weights is not None
     if want_coarse and want_coupling:
-        raise ValueError("完整耦合块（块 ILU 档）与单元级粗块（块 Jacobi 档的粗校正）不同时装配")
+        raise ValueError("完整耦合块（块 ILU 档）与粗层块（块 Jacobi 档的粗校正）不同时装配")
+    det_c = np.ascontiguousarray(det, dtype=np.float64)
     if want_coarse:
-        w_c = np.ascontiguousarray(np.asarray(coarse_weights, dtype=np.float64).reshape(n_cells, n_sps))
-        layout = coarse_pair_layout(flat, n_cells)
-        coarse_pair = layout.pair
-        safe_det = np.where(w_c != 0.0, det, 1.0)
-        coarse_rw = np.ascontiguousarray(np.where(w_c != 0.0, -w_c / safe_det, 0.0))
+        transfer = coarse_order_transfer(int(mesh.order))
+        layout = coarse_pair_layout(flat, n_cells, n_prism, *coarse_real_sps(int(mesh.order)))
+        coarse_offset = layout.offset
+        coarse_data = np.zeros(layout.size, dtype=np.float32)
         coarse_gamma = _gamma_field(Q, ctx.mach_ref) if ctx.low_mach else np.zeros((1, 1, 5, 5), dtype=np.float32)
-        coarse_out = np.zeros((layout.rows.size, 5, 5))
-        coarse_col = -np.ones_like(coarse_pair)
+        coarse_col = -np.ones_like(coarse_offset)
+        # 算子缓存是只读的，numba 按可写数组编译：传副本
+        ops_coarse = tuple(np.array(a) for a in (transfer.project_prism, transfer.project_tet,
+                                                 transfer.prolong_prism, transfer.prolong_tet))
     else:
-        coarse_pair = np.zeros((0, 2, 3), dtype=np.int64)
-        coarse_rw = np.zeros((1, 1))
+        coarse_offset = np.zeros((0, 2, 3), dtype=np.int64)
+        coarse_data = np.zeros(0, dtype=np.float32)
         coarse_gamma = np.zeros((1, 1, 5, 5), dtype=np.float32)
-        coarse_out = np.zeros((0, 5, 5))
-        coarse_col = coarse_pair
+        coarse_col = coarse_offset
+        ops_coarse = tuple(np.zeros((1, 1)) for _ in range(4))
     D_prism = np.ascontiguousarray(np.asarray(ctx.ops.D_native_prism_padded)[:npr, :npr])
     D_tet = np.ascontiguousarray(np.asarray(ctx.ops.D_native_tet_padded)[:nte, :nte])
     for color in range(flat.n_colors):
@@ -224,13 +225,13 @@ def assemble_mean_flow_blocks(ctx: MeanFlowLinearization, U, residual=None, want
             flat.boundary_extrap_native, flat.lift_native, flat.ip_length,
             float(ctx.mu), float(ctx.Pr), float(ctx.Pr_t), float(c_ip),
             float(ctx.mach_ref), cross_offset, cross_data, cross_col,
-            coarse_pair, coarse_rw, coarse_gamma, bool(ctx.low_mach), coarse_out, coarse_col)
+            coarse_offset, coarse_data, *ops_coarse, det_c, coarse_gamma, bool(ctx.low_mach), coarse_col)
     del QgP, Qg0
     if want_coupling:
         if not np.array_equal(cross_col, expected_col):
             raise RuntimeError("耦合块槽位布局与界面核实际来源不一致（槽位缺写或列单元不同）")
     if want_coarse and not np.array_equal(coarse_col, layout.expected_col):
-        raise RuntimeError("粗块单元对布局与界面核实际来源不一致（槽位缺写或列单元不同）")
+        raise RuntimeError("粗层块单元对布局与界面核实际来源不一致（槽位缺写或列单元不同）")
 
     # ---- 除 det、取负、右乘 dQ/dU、左乘 Gamma ----
     # 对角块逐单元收尾，按单元分块、只在真实解点上构造 TQ/Gamma/dGamma（逐解点 (5,5)
@@ -239,7 +240,6 @@ def assemble_mean_flow_blocks(ctx: MeanFlowLinearization, U, residual=None, want
     if ctx.low_mach and residual is None:
         raise ValueError("低马赫预处理启用时必须传入 residual（d(Gamma R)/dU 需要 R）")
     gamma_R = None if residual is None else np.asarray(residual, dtype=np.float64)[:n_cells, :, :5]
-    det_c = np.ascontiguousarray(det, dtype=np.float64)
     # 人工粘性 `dU_k/dt += L_nu U_k`（nu 按步冻结）：Newton 块里直接加 `Gamma_s (-L_nu)[s,t]`，
     # 不经过 dQ/dU（见 artificial_viscosity.py）
     av = None if ctx.nu_av is None else artificial_diffusion_blocks(mesh, ctx.ops, flat, ctx.nu_av,
@@ -260,13 +260,17 @@ def assemble_mean_flow_blocks(ctx: MeanFlowLinearization, U, residual=None, want
         add_wall_stress_blocks(ctx, K_prism, K_tet, U5, row_gamma if ctx.low_mach else None, n_prism, npr, nte)
     blocks = (K_prism.reshape(n_prism, npr * 5, npr * 5), K_tet.reshape(n_cells - n_prism, nte * 5, nte * 5))
     if want_coarse:
-        # 对角粗块由收尾后（含 d(Gamma R)/dU、人工粘性、壁面模型）的 J_cc 求和
-        diag = np.zeros((n_cells, 5, 5))
-        coarse_diag_kernel(K_prism, np.ascontiguousarray(w_c[:n_prism, :npr]), diag[:n_prism])
-        coarse_diag_kernel(K_tet, np.ascontiguousarray(w_c[n_prism:, :nte]), diag[n_prism:])
+        # 对角粗块由收尾后（含 d(Gamma R)/dU、人工粘性、壁面模型）的 J_cc 约化
+        k_prism, k_tet = coarse_real_sps(int(mesh.order))
+        diag_p = np.empty((n_prism, k_prism, 5, k_prism, 5), dtype=np.float32)
+        diag_t = np.empty((n_cells - n_prism, k_tet, 5, k_tet, 5), dtype=np.float32)
+        coarse_diag_kernel(K_prism, ops_coarse[0], ops_coarse[2], diag_p)
+        coarse_diag_kernel(K_tet, ops_coarse[1], ops_coarse[3], diag_t)
+        diag_p = diag_p.reshape(n_prism, k_prism * 5, k_prism * 5)
+        diag_t = diag_t.reshape(n_cells - n_prism, k_tet * 5, k_tet * 5)
         if av is not None:
-            add_scalar_coupling_coarse(coarse_out, layout, av[2], w_c, coarse_gamma, bool(ctx.low_mach), n_cells)
-        return blocks + (finish_coarse_blocks(diag, layout, coarse_out),)
+            add_scalar_coupling_coarse(coarse_data, layout, av[2], transfer, coarse_gamma, bool(ctx.low_mach), n_cells)
+        return blocks + (diag_p, diag_t, finish_coarse_blocks(coarse_data, layout, diag_p, diag_t, n_prism))
     if not want_coupling:
         return blocks
     # 耦合块只在块 ILU（预处理合计预算放得下，见 block_budget.py::plan_block_modes）时装配，行、列单元任意，

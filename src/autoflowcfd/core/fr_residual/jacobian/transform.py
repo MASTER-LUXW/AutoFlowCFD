@@ -9,8 +9,8 @@
 耦合块在变换之前先把同一 (行, 列) 单元对的多个槽位求和（变换是线性的、且只
 依赖行列单元）。逐块并行、块内无共享写。
 
-块 Jacobi 档的粗校正只要单元对的 5x5 约化（`coarse.py`）：`coarse_reduce_slot` 对每个槽位做同一个变换后
-立即按行权重、列求和约化，`coarse_diag_kernel` 对收尾后的对角块做同样的约化。
+块 Jacobi 档的粗校正只要粗层块（`coarse.py`）：`coarse_reduce_slot` 对每个槽位做同一个变换后立即左乘投影、
+右乘延拓，`coarse_diag_kernel` 对收尾后的对角块做同样的约化。
 """
 
 import numpy as np
@@ -99,17 +99,17 @@ def finalize_pairs_kernel(data, base, n_r, n_c, first, n_slots, rows, cols, det,
 
 
 @njit(cache=True, inline='always')
-def coarse_reduce_slot(X, n_r, n_c, rw_r, gamma_r, use_gamma, Q_c, out):
-    """一个耦合槽位（原始变量空间、未除 det 的 `X`）约化成单元对 5x5 粗块并累加到 `out`：
+def coarse_reduce_slot(X, n_r, n_c, project_r, prolong_c, det_r, gamma_r, use_gamma, Q_c, data, pos):
+    """一个耦合槽位（原始变量空间、未除 det 的 `X`）约化成粗块并累加到扁平 `data[pos:]`（块内行主序）：
 
-        out[a, d] += sum_s rw_r[s] * (G_s (sum_t X[s,:,t,:] TQ_t))[a, d]
+        A_1[k, a, l, d] += sum_s Pi[k, s] (-1 / det_s) (G_s sum_t X[s,:,t,:] TQ_t P[t, l])[a, d]
 
-    `rw_r[s] = -w_s / det_s`（限制权重与 `R = -dU/dt` 的除 det、取负），`G_s` 为 `gamma_r[s]`（低马赫预处理）或
-    单位阵，`TQ_t` 由列单元第 `t` 个解点的原始变量 `Q_c[t]` 现算——与 `finalize_pairs_kernel` 对完整块做的
-    同一个变换，再对行按权重、对列直接求和（`time_integration/implicit/coarse/cell_coarse.py`）。
+    `G_s` 为 `gamma_r[s]`（低马赫预处理）或单位阵，`TQ_t` 由列单元第 `t` 个解点的原始变量 `Q_c[t]` 现算——与
+    `finalize_pairs_kernel` 对完整块做的同一个变换，再左乘投影、右乘延拓（`fr/coarse_transfer.py`）。
     """
+    k_r, k_c = project_r.shape[0], prolong_c.shape[1]
     tq = np.empty((5, 5))
-    tmp = np.zeros((n_r, 5, 5))
+    tmp = np.zeros((n_r, 5, k_c, 5))
     for t in range(n_c):
         primitive_jacobian_point(Q_c[t, 0], Q_c[t, 1], Q_c[t, 2], Q_c[t, 3], tq)
         for s in range(n_r):
@@ -118,30 +118,50 @@ def coarse_reduce_slot(X, n_r, n_c, rw_r, gamma_r, use_gamma, Q_c, out):
                     acc = 0.0
                     for b in range(5):
                         acc += X[s, e, t, b] * tq[b, d]
-                    tmp[s, e, d] += acc
+                    for ll in range(k_c):
+                        tmp[s, e, ll, d] += prolong_c[t, ll] * acc
+    out = np.zeros((k_r, 5, k_c, 5))
     for s in range(n_r):
-        r = rw_r[s]
+        inv_det = -1.0 / det_r[s]
         for a in range(5):
-            for d in range(5):
-                if use_gamma:
-                    acc = 0.0
-                    for e in range(5):
-                        acc += gamma_r[s, a, e] * tmp[s, e, d]
-                else:
-                    acc = tmp[s, a, d]
-                out[a, d] += r * acc
+            for ll in range(k_c):
+                for d in range(5):
+                    if use_gamma:
+                        acc = 0.0
+                        for e in range(5):
+                            acc += gamma_r[s, a, e] * tmp[s, e, ll, d]
+                    else:
+                        acc = tmp[s, a, ll, d]
+                    acc *= inv_det
+                    for k in range(k_r):
+                        out[k, a, ll, d] += project_r[k, s] * acc
+    p = pos
+    for k in range(k_r):
+        for a in range(5):
+            for ll in range(k_c):
+                for d in range(5):
+                    data[p] += out[k, a, ll, d]
+                    p += 1
 
 
 @njit(cache=True, parallel=True)
-def coarse_diag_kernel(K, w, out):
-    """收尾后的对角块 `K (n, nr, 5, nr, 5)` 约化：`out[k] = sum_s w[k, s] sum_t K[k, s, :, t, :]`。"""
-    n_r = K.shape[1]
-    for k in prange(K.shape[0]):
-        for s in range(n_r):
-            ws = w[k, s]
-            if ws == 0.0:
-                continue
+def coarse_diag_kernel(K, project, prolong, out):
+    """收尾后的对角块 `K (n, m, 5, m, 5)` 约化：`out[c, k, a, l, d] = (Pi K[c] P)[k, a, l, d]`（float32）。"""
+    m, n_k = project.shape[1], project.shape[0]
+    for c in prange(K.shape[0]):
+        tmp = np.zeros((m, 5, n_k, 5))
+        for s in range(m):
             for a in range(5):
-                for t in range(n_r):
+                for t in range(m):
                     for d in range(5):
-                        out[k, a, d] += ws * K[k, s, a, t, d]
+                        v = K[c, s, a, t, d]
+                        for ll in range(n_k):
+                            tmp[s, a, ll, d] += prolong[t, ll] * v
+        for k in range(n_k):
+            for a in range(5):
+                for ll in range(n_k):
+                    for d in range(5):
+                        acc = 0.0
+                        for s in range(m):
+                            acc += project[k, s] * tmp[s, a, ll, d]
+                        out[c, k, a, ll, d] = acc

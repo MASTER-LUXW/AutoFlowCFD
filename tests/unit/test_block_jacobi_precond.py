@@ -475,6 +475,29 @@ def test_restart_is_shortened_only_as_far_as_needed_to_fit_every_cache(monkeypat
     assert plan(short_by + 2 ** 30).restart_cap is None
 
 
+def test_restart_is_shortened_to_fit_the_coarse_correction(monkeypatch):
+    """平均流放不下粗校正时同样缩短重启长度换内存（cube_demo 粗网格 SA P2 规划时可用 20.04 GiB：重启 60 时预算
+    7.41 GiB，放不下单份 + 粗校正 + 湍流块 ILU 的 9.43 GiB）；缩到下限仍放不下则保持默认长度、不带粗校正。"""
+    from autoflowcfd.core.time_integration.implicit.reductions import LocalReductions
+    import autoflowcfd.core.utils.system_memory as sm
+
+    red = LocalReductions()
+    cip = np.arange(286393) < 90649
+    gib = 2 ** 30
+
+    def plan(available, mean_coarse=True):
+        monkeypatch.setattr(sm, "available_bytes", lambda xp: int(available * gib))
+        return bb.plan_block_memory(red, cip, 18, 18, 10, 5, 1, mean_coarse=mean_coarse)
+
+    assert plan(20.04, mean_coarse=False).restart_cap is None
+    p = plan(20.04)
+    assert p.mean == "single+cc" and p.turbulence == "ilu"
+    assert bb.RESTART_FLOOR_FOR_BLOCKS <= p.restart_cap < 60
+    assert plan(30.0).restart_cap is None and plan(30.0).mean.endswith(bb.COARSE_SUFFIX)
+    hopeless = plan(17.5)
+    assert hopeless.restart_cap is None and hopeless.mean == "single"
+
+
 def test_joint_planning_keeps_turbulence_ilu_over_a_mean_flow_upgrade():
     """两档联合选取：湍流块 ILU 优先于平均流从单份升到两份（2026-10-24 实测：cube_demo 粗网格 SA P2 同一状态，
     平均流两份 + 湍流两份每步 GMRES 59~71 次，平均流单份 + 湍流块 ILU 20~35 次；此前"平均流先取最好一档"在可用

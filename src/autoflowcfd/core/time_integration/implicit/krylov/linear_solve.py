@@ -9,7 +9,7 @@ from typing import Optional
 
 from ..newton.forcing import _ETA_MIN
 from ..newton.globalization import ResidualNorm
-from .gmres import FlexibleSplit, basis_itemsize, gmres_right
+from .gmres import FlexibleSplit, add_prolonged, basis_itemsize, gmres_right
 from .jacobian_vector import MatrixFreeJacobian
 from ..reductions import LocalReductions
 
@@ -106,16 +106,15 @@ class _SolveSpaceSplit:
     非线性部分有两种来源，可同时存在（预处理对象的属性，场空间 `(n_dof, n_var)`）：
 
     * `nonlinear_columns`：逐列布尔，这些列整列非线性，`k` 里存它们在求解向量上的分量；
-    * `coarse_rows`：叠加性粗校正（`coarse/cell_coarse.py`），`(n_dof,)` 行所属的粗节点（零填充行为 -1），
-      `apply_split` 给出的粗层向量 `c`（`(n_nodes, n_coarse_cols)`）延拓为"该行前 `n_coarse_cols` 列加
-      `c[节点]`"，`k` 里存 `c`。
+    * `coarse_groups`：叠加性粗校正（`coarse/cell_coarse.py`），每组 `(rows, coarse, P)`（`gmres.py::add_prolonged`，
+      行号是场行），`apply_split` 给出的紧凑粗层向量 `c`（`(n_c, n_coarse_cols)`）经 `P` 延拓到各行前
+      `n_coarse_cols` 列，`k` 里存 `c`。
 
     预处理对象此时提供 `apply_split(v) -> (z, c)`（`z` 含非线性列、不含粗校正）与 `apply_linear(v)`（两者都不含）。
     做成类而不是闭包：在整个线性求解期间存活（项目规范）。
     """
 
-    __slots__ = ("prec", "action", "to_field", "to_vector", "d", "mask", "n_mask", "node", "valid", "n_cc",
-                 "n_var", "xp")
+    __slots__ = ("prec", "action", "to_field", "to_vector", "d", "mask", "n_mask", "groups", "n_cc", "n_var", "xp")
 
     def __init__(self, prec, action, to_field, to_vector, d, rows, n_dof, n_var, xp):
         self.prec, self.action, self.to_field, self.to_vector, self.d = prec, action, to_field, to_vector, d
@@ -125,17 +124,17 @@ class _SolveSpaceSplit:
         if prec.nonlinear_columns is not None:
             self.mask = to_vector(xp.broadcast_to(xp.asarray(prec.nonlinear_columns), (n_dof, n_var)).copy())
             self.n_mask = int(self.mask.sum())
-        self.node = None
-        coarse_rows = getattr(prec, "coarse_rows", None)
-        if coarse_rows is not None:
-            node = xp.asarray(coarse_rows, dtype=xp.int64)
-            self.node = node if rows is None else node[rows.idx]
-            self.valid = self.node >= 0
+        self.groups = getattr(prec, "coarse_groups", None)
+        if self.groups is not None:
             self.n_cc = int(prec.n_coarse_cols)
+            if rows is not None:        # 场行号 -> 求解向量行号（粗校正只落在真实行上）
+                pos = xp.zeros(n_dof, dtype=xp.int64)
+                pos[rows.idx] = xp.arange(rows.idx.size)
+                self.groups = [(pos[r], c, p) for r, c, p in self.groups]
 
     def apply_split(self, y):
         v = self.to_field(y if self.d is None else y / self.d)
-        if self.node is None:
+        if self.groups is None:
             z, c = self.to_vector(self.prec.apply(v)), None
         else:
             z_field, c = self.prec.apply_split(v)
@@ -154,10 +153,8 @@ class _SolveSpaceSplit:
     def expand_add(self, z, k):
         if self.mask is not None:
             z[self.mask] += k[:self.n_mask]
-        if self.node is not None:
-            c = k[self.n_mask:].reshape(-1, self.n_cc)
-            zz = z.reshape(-1, self.n_var)
-            zz[self.valid, :self.n_cc] += c[self.node[self.valid]]
+        if self.groups is not None:
+            add_prolonged(self.xp, z.reshape(-1, self.n_var), self.groups, k[self.n_mask:].reshape(-1, self.n_cc))
 
 
 def _flexible_split(prec, action, to_field, to_vector, d, rows, n_dof, n_var, xp) -> FlexibleSplit:
@@ -255,7 +252,7 @@ def _solve_direction(jac: MatrixFreeJacobian, prec, dtau, r0, n_var: int, eta: f
     if d is not None:
         b = d * b
     split = None
-    if prec.flexible and (prec.nonlinear_columns is not None or getattr(prec, "coarse_rows", None) is not None):
+    if prec.flexible and (prec.nonlinear_columns is not None or getattr(prec, "coarse_groups", None) is not None):
         split = _flexible_split(prec, preconditioner_action, to_field, to_vector, d, rows, n_dof, n_var, xp)
 
     du_1d, iters, info, rel = gmres_right(

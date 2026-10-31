@@ -216,7 +216,7 @@ def test_explicit_turbulence_update_matches_cpu(pair):
 
 
 def test_gpu_coupled_step_matches_cpu_in_the_cell_coarse_tier(pair, monkeypatch):
-    """平均流在块 Jacobi + 单元级粗校正档（`two+cc`，把块 ILU 的内存估计抬到放不下、固定可用内存）：GPU 侧的
+    """平均流在块 Jacobi + 粗校正档（`two+cc`，把块 ILU 的内存估计抬到放不下、固定可用内存）：GPU 侧的
     限制 / 延拓与块 Jacobi 作用走数组模块分支（`coarse/cell_coarse.py`、`cell_block_inverse.py` 的 cupy 分支）。
 
     判据与块 ILU 档（上一个用例，两侧在主机上执行同一份预处理代码）不同：块 Jacobi 的 cupy 分支按 float32 做
@@ -228,7 +228,10 @@ def test_gpu_coupled_step_matches_cpu_in_the_cell_coarse_tier(pair, monkeypatch)
     from autoflowcfd.core.time_integration.implicit.blocks import block_budget as bb
     from autoflowcfd.core.utils import system_memory
 
-    monkeypatch.setattr(bb, "estimate_ilu_bytes", lambda *a, **k: 2 ** 60)
+    # 只让解点层的块 ILU 放不下；粗校正的粗层（本算例 P1 细层：每单元一个节点）也按块 ILU 估内存，不受影响
+    ilu_bytes = bb.estimate_ilu_bytes
+    monkeypatch.setattr(bb, "estimate_ilu_bytes", lambda n_p, n_t, r_p, r_t, nv: (
+        2 ** 60 if max(r_p, r_t) > 1 else ilu_bytes(n_p, n_t, r_p, r_t, nv)))
     monkeypatch.setattr(system_memory, "available_bytes", lambda xp: 16 * 2 ** 30)
     cpu, gpu = pair
     U0 = cpu.state.U.copy()
@@ -243,4 +246,4 @@ def test_gpu_coupled_step_matches_cpu_in_the_cell_coarse_tier(pair, monkeypatch)
     assert np.all(diff <= 5e-3 * update + 1e-12 * np.abs(U0).max(axis=(0, 1))), (diff, update)
     for s in (cpu, gpu):
         cache = s._newton_block_precond
-        assert cache.plan.mean == "two+cc" and cache._coarse_matrix is not None
+        assert cache.plan.mean == "two+cc" and cache.correction.struct is not None

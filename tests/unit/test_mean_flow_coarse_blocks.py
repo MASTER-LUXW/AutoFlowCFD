@@ -1,5 +1,5 @@
-"""平均流单元级粗块（`fr_residual/jacobian/coarse.py`，块 Jacobi 档的粗校正用）：界面核里流式约化的结果与
-"先装配完整耦合块（块 ILU 档的那一份）、再按限制权重约化"一致，对角块不受影响。"""
+"""平均流粗层块（`fr_residual/jacobian/coarse.py`，块 Jacobi 档的粗校正用）：界面核里流式约化的结果与
+"先装配完整耦合块（块 ILU 档的那一份）、再左乘投影右乘延拓"一致，对角块不受影响。"""
 
 import dataclasses
 
@@ -8,32 +8,34 @@ import pytest
 
 from autoflowcfd.core.fr_operators.face_kernels import get_flat_face_geometry
 from autoflowcfd.core.fr_residual.jacobian import MeanFlowLinearization, assemble_mean_flow_blocks
+from autoflowcfd.fr.coarse_transfer import coarse_order_transfer
 from autoflowcfd.fr.native_padding import real_sps_per_cell
 from autoflowcfd.fr.operators import generate_fr_operators
 from tests.unit.test_mean_flow_analytic_jacobian import MACH_REF, MU, _Residual, _av_field, _channel, _state
 
 
-def _weights(mesh, seed):
-    npr, nte = real_sps_per_cell(int(mesh.order))
-    n_real = np.where(np.arange(mesh.n_cells) < mesh.n_prism_cells, npr, nte)
-    real = np.arange(mesh.n_sps_per_cell)[None, :] < n_real[:, None]
-    w = np.random.default_rng(seed).uniform(0.2, 1.8, real.shape) * 1e-6
-    return np.where(real, w, 0.0), n_real
+def _reduce(block, n_row, n_col, project, prolong):
+    """`(n_row*5, n_col*5)` 块 -> `Pi B P`（`(k_row, 5, k_col, 5)`）。"""
+    return np.einsum("ks,satb,tl->kalb", project, block.reshape(n_row, 5, n_col, 5).astype(np.float64), prolong,
+                     optimize=True)
 
 
-def _reference(bp, bt, coupling, w, n_real, n_prism):
-    """完整块按权重约化：对角 `sum_s w_s sum_t J_cc[s,:,t,:]`，单元对同理。"""
-    diag = np.zeros((n_real.size, 5, 5))
+def _reference(bp, bt, coupling, transfer, n_real, n_prism):
+    """完整块约化：对角 `Pi_c J_cc P_c`，单元对 `Pi_c J_cy P_y`。"""
+    def is_p(c):
+        return bool(c < n_prism)
+
+    diag = {}
     for c in range(n_real.size):
         n = n_real[c]
-        B = (bp[c] if c < n_prism else bt[c - n_prism]).reshape(n, 5, n, 5).astype(np.float64)
-        diag[c] = np.einsum("s,satb->ab", w[c, :n], B)
+        B = bp[c] if c < n_prism else bt[c - n_prism]
+        diag[c] = _reduce(B, n, n, transfer.project(is_p(c)), transfer.prolong(is_p(c)))
     pairs = {}
     for g in coupling.groups:
         for k in range(g.rows.size):
             r, y = int(g.rows[k]), int(g.cols[k])
-            B = g.blocks[k].reshape(n_real[r], 5, n_real[y], 5).astype(np.float64)
-            pairs[r, y] = np.einsum("s,satb->ab", w[r, :n_real[r]], B)
+            pairs[r, y] = _reduce(g.blocks[k], n_real[r], n_real[y], transfer.project(is_p(r)),
+                                  transfer.prolong(is_p(y)))
     return diag, pairs
 
 
@@ -42,20 +44,29 @@ def _check(mesh, ops, provider, U, *, low_mach, nu_av=None, flat=None):
     r0 = res(U.reshape(-1, 5)).reshape(U.shape)
     ctx = MeanFlowLinearization(mesh=mesh, ops=ops, ghost_provider=provider, mu=MU, mach_ref=MACH_REF,
                                 low_mach=low_mach, nu_av=nu_av, flat=flat)
-    w, n_real = _weights(mesh, 3)
+    npr, nte = real_sps_per_cell(int(mesh.order))
+    n_prism = int(mesh.n_prism_cells)
+    n_real = np.where(np.arange(mesh.n_cells) < n_prism, npr, nte)
+    transfer = coarse_order_transfer(int(mesh.order))
     bp, bt, coupling = assemble_mean_flow_blocks(ctx, U, residual=r0, want_coupling=True)
-    bp2, bt2, coarse = assemble_mean_flow_blocks(ctx, U, residual=r0, coarse_weights=w)
+    bp2, bt2, dp, dt, coarse = assemble_mean_flow_blocks(ctx, U, residual=r0, want_coarse=True)
     np.testing.assert_array_equal(bp2, bp)
     np.testing.assert_array_equal(bt2, bt)
-    diag_ref, pairs_ref = _reference(bp, bt, coupling, w, n_real, mesh.n_prism_cells)
+    diag_ref, pairs_ref = _reference(bp, bt, coupling, transfer, n_real, n_prism)
     assert pairs_ref, "测试网格必须有面邻居耦合"
-    scale = max(np.abs(diag_ref).max(), max(np.abs(b).max() for b in pairs_ref.values()))
-    np.testing.assert_allclose(coarse.diag, diag_ref, rtol=0, atol=2e-6 * scale)
-    got = {(int(r), int(y)): coarse.blocks[k] for k, (r, y) in enumerate(zip(coarse.rows, coarse.cols))}
+    scale = max(max(np.abs(b).max() for b in diag_ref.values()), max(np.abs(b).max() for b in pairs_ref.values()))
+    for c, ref in diag_ref.items():
+        got_d = (dp[c] if c < n_prism else dt[c - n_prism]).reshape(ref.shape)
+        np.testing.assert_allclose(got_d, ref, rtol=0, atol=2e-6 * scale)
+    got = {}
+    for g in coarse.groups:
+        assert np.all(g.rows != g.cols)
+        assert g.blocks.dtype == np.float32
+        for k, (r, y) in enumerate(zip(g.rows, g.cols)):
+            got[int(r), int(y)] = g.blocks[k].reshape(pairs_ref[int(r), int(y)].shape)
     assert set(got) == set(pairs_ref)
     worst = max(np.abs(got[k] - pairs_ref[k]).max() for k in got)
     assert worst <= 2e-6 * scale, worst / scale
-    assert np.all(coarse.rows != coarse.cols)
 
 
 @pytest.mark.parametrize("kind", ["tet", "prism"])
@@ -68,7 +79,7 @@ def test_streamed_coarse_blocks_match_reduced_full_coupling(kind, order, low_mac
 
 @pytest.mark.parametrize("kind", ["tet", "prism"])
 def test_streamed_coarse_blocks_include_artificial_viscosity_coupling(kind):
-    """人工粘性的标量耦合块（`-L_nu`，经 `Gamma_s` 作用到每个守恒变量）同样约化进单元对粗块。"""
+    """人工粘性的标量耦合块（`-L_nu`，经 `Gamma_s` 作用到每个守恒变量）同样约化进粗层块。"""
     mesh, provider = _channel(kind, 2)
     _check(mesh, generate_fr_operators(2), provider, _state(mesh, 81), low_mach=True, nu_av=_av_field(mesh, 9))
 
@@ -124,4 +135,4 @@ def test_full_coupling_and_coarse_blocks_are_exclusive():
     U = _state(mesh, 5)
     ctx = MeanFlowLinearization(mesh=mesh, ops=ops, ghost_provider=provider, mu=MU, mach_ref=MACH_REF, low_mach=False)
     with pytest.raises(ValueError):
-        assemble_mean_flow_blocks(ctx, U, want_coupling=True, coarse_weights=_weights(mesh, 1)[0])
+        assemble_mean_flow_blocks(ctx, U, want_coupling=True, want_coarse=True)

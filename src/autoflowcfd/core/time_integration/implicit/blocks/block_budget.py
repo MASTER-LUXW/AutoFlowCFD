@@ -4,10 +4,10 @@
 （冻结 dtau，`block_jacobi.py` 模块文档"内存"）> 不装配（对角预处理）。块 ILU 档多层预处理的粗层
 （`coarse/`）只有单元均值量级的未知量，不进预算。
 
-P>=1 平均流（`mean_coarse`）在块 ILU 与两份之间另有两档"两份 / 单份 + 单元级叠加性粗校正"（`two+cc`、
-`single+cc`，`coarse/cell_coarse.py`）：粗校正在大 CFL 下把块 Jacobi 停滞的线性求解变成可解（cube_demo 粗网格
-SA P2 CFL 4000：294 次停在 0.551 -> 277 次达到 0.1），比块 Jacobi 两份与单份之间的差别大得多，所以单份 + 粗校正
-排在两份之前。它的内存（`estimate_cell_coarse_bytes`）按单元数计，不随阶数增长。
+P>=1 平均流（`mean_coarse`）在块 ILU 与两份之间另有两档"两份 / 单份 + 叠加性粗校正"（`two+cc`、`single+cc`，
+`coarse/cell_coarse.py`）：粗校正在大 CFL 下把块 Jacobi 停滞的线性求解变成可解（模块文档有数据），比块 Jacobi
+两份与单份之间的差别大得多，所以单份 + 粗校正排在两份之前。它的内存（`estimate_cell_coarse_bytes`）是 P1 层的块
+ILU 加节点层，P2 以上不随阶数增长。
 
 ## 预算按实际可用内存定（2026-10-15）
 
@@ -36,7 +36,7 @@ cube_demo 粗网格（28.6 万单元：9.06 万棱柱 + 19.6 万四面体）SA P
 逐项比较取最好的一组——
 
 1. 平均流有块预处理；2. 湍流有块预处理（给湍流留出单份优先于平均流升档）；
-3. 平均流档位类别：块 ILU > 单元级粗校正（`+cc`）> 块 Jacobi；
+3. 平均流档位类别：块 ILU > 粗校正（`+cc`）> 块 Jacobi；
 4. 湍流是否块 ILU；5. 平均流两份 > 单份；6. 湍流两份 > 单份。
 
 第 4 条排在第 5 条之前是实测（2026-10-24，cube_demo 粗网格 SA P2 第 300 步状态、CFL 400 起 15 步）：此前
@@ -55,10 +55,10 @@ import numpy as np
 #: 档位偏好顺序：块 ILU > 块 Jacobi 两份 > 单份（冻结 dtau）> 不装配（对角预处理）。
 BLOCK_MODES = ("ilu", "two", "single")
 
-#: P>=1 平均流的档位偏好（模块文档）：`+cc` 为叠加单元级粗校正。
+#: P>=1 平均流的档位偏好（模块文档）：`+cc` 为叠加粗校正。
 MEAN_COARSE_MODES = ("ilu", "two+cc", "single+cc", "two", "single")
 
-#: 单元级粗校正标记（档位名后缀）。
+#: 粗校正标记（档位名后缀）。
 COARSE_SUFFIX = "+cc"
 
 #: 估计耦合块数用的每单元平均面邻居数（四面体 4、棱柱 5，内部单元为主）。
@@ -111,19 +111,19 @@ def estimate_ilu_bytes(n_prism: int, n_tet: int, n_real_prism: int,
 BlockSizes = Tuple[int, int, int, int]
 
 
-#: 粗校正内存估计用的系数（字节 / 单元）：常驻的粗矩阵（对角块 float64、面邻居耦合块 float32、粗层 ILU 分解）
-#: 加上构造时最大的瞬时量——粗层 Galerkin 三元组（每块 25 个 int64 行号、int64 列号、float64 值）与装配时的
-#: 单元对累加数组（float64），两者不同时存在，取大者。
+#: 粗校正节点层（P1 层 p 粗化之后的每单元一个节点）常驻内存的系数（字节 / 单元）：对角块、面邻居耦合块、ILU 分解。
 _COARSE_RESIDENT_PER_CELL = 25 * (8 + _MEAN_FACE_NEIGHBORS * 4 + 4)
-_COARSE_TRANSIENT_PER_CELL = (1 + _MEAN_FACE_NEIGHBORS) * 25 * 24
 
 
 def estimate_cell_coarse_bytes(n_prism: int, n_tet: int, n_real_prism: int, n_real_tet: int) -> int:
-    """单元级粗校正（`coarse/cell_coarse.py`）的字节数：常驻部分 + 构造瞬时量 + 装配时的逐解点 `Gamma` 场
-    （float32，`(单元, 槽位, 5, 5)`，低马赫预处理时才有；按有计，保守）。"""
-    n = n_prism + n_tet
-    n_sps = max(n_real_prism if n_prism else 0, n_real_tet if n_tet else 0)
-    return int(n * (_COARSE_RESIDENT_PER_CELL + _COARSE_TRANSIENT_PER_CELL) + n * n_sps * 25 * 4)
+    """粗校正（`coarse/cell_coarse.py`）的常驻字节数：P1 层块 ILU（对角块、对角逆、耦合块，P0 层时就是节点层）+ 节点层。
+    装配与构造的瞬时量（逐解点 `Gamma` 场、Galerkin 三元组，cube_demo 粗网格约 1.4 GiB）不计入：它们都在 GMRES 开始之前
+    释放，与之同时存在的只有常驻量，Krylov 基的预留（同一算例约 6.7 GiB）那时还没有分配。"""
+    from autoflowcfd.fr.coarse_transfer import coarse_real_sps
+    from autoflowcfd.fr.native_padding import order_of_real_sps
+
+    k_prism, k_tet = coarse_real_sps(order_of_real_sps(n_real_prism, n_real_tet))
+    return int(estimate_ilu_bytes(n_prism, n_tet, k_prism, k_tet, 5) + (n_prism + n_tet) * _COARSE_RESIDENT_PER_CELL)
 
 
 def block_mode_bytes(mode: str, n_prism: int, n_tet: int, n_real_prism: int, n_real_tet: int,
@@ -148,7 +148,7 @@ def plan_block_modes(sizes: BlockSizes, n_mean: int, n_turb: int, budget: int,
                      mean_coarse: bool = False) -> Tuple[Optional[str], Optional[str]]:
     """在合计预算 `budget` 内为平均流（`n_mean` 个未知量）与湍流（`n_turb` 个，0 为没有湍流缓存）选档，
     返回 `(平均流档, 湍流档)`；None 表示一档也放不下（对角预处理）。`sizes = (n_prism, n_tet, n_real_prism,
-    n_real_tet)`。`mean_coarse`：平均流可用单元级粗校正档（模块文档）。两档联合选取（模块文档）。"""
+    n_real_tet)`。`mean_coarse`：平均流可用粗校正档（模块文档）。两档联合选取（模块文档）。"""
     mean_modes = list(MEAN_COARSE_MODES if mean_coarse else BLOCK_MODES) + [None]
     turb_modes = list(BLOCK_MODES) + [None] if n_turb else [None]
 
@@ -199,7 +199,7 @@ def plan_block_memory(red, cell_is_prism, n_sps: int, n_real_prism: int, n_real_
         n_sps: 每单元槽位数（原生基的统一槽位，含零填充）。
         n_real_prism, n_real_tet: 两类单元的真实解点数。
         n_mean, n_turb: 平均流与湍流未知量个数（没有湍流缓存时 `n_turb = 0`）。
-        mean_coarse: 平均流可用单元级粗校正档（模块文档）。
+        mean_coarse: 平均流可用粗校正档（模块文档）。
     """
     from autoflowcfd.core.utils.system_memory import available_bytes
 
@@ -224,8 +224,14 @@ def plan_block_memory(red, cell_is_prism, n_sps: int, n_real_prism: int, n_real_
         return plan_for_budget(cell_is_prism, n_real_prism, n_real_tet, n_mean, n_turb, budget, available, reserve,
                                restart_cap, mean_coarse)
 
-    # 单元级粗校正时平均流只为粗层向量（每单元 n_mean 个数）存预处理向量（`gmres.py` 模块文档"部分灵活"）
-    coarse_fraction = cell_is_prism.size * n_mean / max(real_entries, 1) if mean_coarse else 0.0
+    # 粗校正时平均流只为粗层向量（真实粗层解点上 n_mean 个数）存预处理向量（`gmres.py` 模块文档"部分灵活"）
+    coarse_fraction = 0.0
+    if mean_coarse:
+        from autoflowcfd.fr.coarse_transfer import coarse_real_sps
+        from autoflowcfd.fr.native_padding import order_of_real_sps
+
+        k_prism, k_tet = coarse_real_sps(order_of_real_sps(n_real_prism, n_real_tet))
+        coarse_fraction = (n_prism * k_prism + n_tet * k_tet) * n_mean / max(real_entries, 1)
 
     def plan_at(restart_cap: Optional[int]) -> BlockPlan:
         # 只有块 ILU 档的那一块会用多层（非线性）预处理、要存预处理向量（`gmres.py` 模块文档"部分灵活"）。先按
@@ -237,13 +243,27 @@ def plan_block_memory(red, cell_is_prism, n_sps: int, n_real_prism: int, n_real_
     def complete(p: BlockPlan) -> bool:
         return p.mean is not None and (n_turb == 0 or p.turbulence is not None)
 
+    def with_coarse_level(p: BlockPlan) -> bool:
+        return not mean_coarse or (p.mean is not None and (p.mean == "ilu" or p.mean.endswith(COARSE_SUFFIX)))
+
+    def preferred(p: BlockPlan) -> bool:
+        """平均流有粗校正时湍流也保住块 ILU（放不下时规划会先降湍流，模块文档"两个缓存共享一个预算"第 4 条）。"""
+        return with_coarse_level(p) and (not mean_coarse or p.mean == "ilu" or n_turb == 0 or p.turbulence == "ilu")
+
     full = plan_at(None)
-    if complete(full):
+    if complete(full) and preferred(full):
         return full
-    # 有缓存连单份都放不下：缩短 GMRES 重启长度换内存，取第一个让每个缓存都有块预处理的长度
+    # 有缓存连单份都放不下、或平均流放不下粗校正：缩短 GMRES 重启长度换内存，依次取第一个满足 `preferred`、
+    # 带粗校正、让每个缓存都有块预处理的长度。粗校正值得这个代价：cube_demo 粗网格 SA P2 重启 60 -> 45 换 P1 层，
+    # CFL 从封顶 8372 涨到 26967，同样耗时平均流残差每小时下降翻倍（`coarse/cell_coarse.py` 模块文档）
     default_restart = krylov_restart(real_entries, red, flexible=1.0, itemsize=basis_itemsize(_ETA_MIN))
+    first_coarse = full if complete(full) and with_coarse_level(full) else None
+    first_complete = full if complete(full) else None
     for m in range(default_restart - RESTART_STEP, RESTART_FLOOR_FOR_BLOCKS - 1, -RESTART_STEP):
         candidate = plan_at(m)
         if complete(candidate):
-            return candidate
-    return full
+            if preferred(candidate):
+                return candidate
+            first_coarse = first_coarse or (candidate if with_coarse_level(candidate) else None)
+            first_complete = first_complete or candidate
+    return first_coarse or first_complete or full

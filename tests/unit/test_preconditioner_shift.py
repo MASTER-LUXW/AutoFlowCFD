@@ -306,7 +306,7 @@ def test_newton_step_with_partial_flexible_matches_full_flexible():
 
 class _CoarseCoupledLike(_CoupledLike):
     """块缓存替身：前 2 列固定对角逆 + 叠加性粗校正（每 4 行一个粗节点、作用在前 2 列，粗层近似逆每次作用
-    乘不同因子），第 3 列每次作用都乘不同的因子。`split` 为真时给出粗校正的紧凑形式（`coarse_rows`）。"""
+    乘不同因子），第 3 列每次作用都乘不同的因子。`split` 为真时给出粗校正的紧凑形式（`coarse_groups`）。"""
 
     def __init__(self, split: bool, n_rows: int, real):
         super().__init__(split)
@@ -316,11 +316,19 @@ class _CoarseCoupledLike(_CoupledLike):
         split, n_rows, real = self.split, self.n_rows, self.real
         node = np.where(real, np.arange(n_rows) // 4, -1)
         n_nodes = int(node.max()) + 1
+        # 延拓：每组同样多行的节点一组（真实行数不同的节点分开），延拓矩阵全 1
+        real_rows = np.nonzero(real)[0]
+        groups = []
+        counts = np.bincount(node[real_rows], minlength=n_nodes)
+        for count in np.unique(counts):
+            members = np.nonzero(counts == count)[0]
+            rows = np.array([real_rows[node[real_rows] == nd] for nd in members])
+            groups.append((rows, members[:, None], np.ones((int(count), 1))))
 
         class _Prec:
             flexible = True
             nonlinear_columns = np.array([False, False, True]) if split else None
-            coarse_rows = node if split else None
+            coarse_groups = groups if split else None
             n_coarse_cols = 2
             calls = [0]
 

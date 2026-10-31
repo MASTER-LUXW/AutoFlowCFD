@@ -26,7 +26,6 @@ import numpy as np
 from autoflowcfd.core.utils.array_module import to_host
 
 from .assemble import MeanFlowLinearization, assemble_mean_flow_blocks
-from .coarse import select_coarse_rows
 from .coupling import CouplingBlocks, CouplingGroup
 
 
@@ -38,11 +37,11 @@ def unsupported_reason(*, order: int) -> Optional[str]:
 
 
 class MeanFlowBlockAssembler:
-    """`(u0_flat, r0_flat) -> (blocks_prism, blocks_tet[, coupling[, cross_rank_coupling]] | [, coarse])`（主机
-    float32；跨 rank 耦合块只在分布式给出，见 `select_rows`；`coarse_weights` 由块缓存在单元级粗校正档设置，
-    此时给出单元级粗块 `coarse.py::CoarseBlocks`，分布式再给出跨 rank 的 `CrossCoarseBlocks`）。"""
+    """`(u0_flat, r0_flat) -> (blocks_prism, blocks_tet[, coupling[, cross_rank_coupling]])`（主机 float32；跨 rank
+    耦合块只在分布式给出，见 `select_rows`）。`want_coarse` 由块缓存在粗校正档设置，此时耦合部分换成粗层块
+    `(blocks_prism, blocks_tet, diag_prism, diag_tet, coupling[, cross_rank_coupling])`（`coarse.py`）。"""
 
-    __slots__ = ("ctx", "n_sps", "compact_state", "row_compact", "want_coupling", "coarse_weights")
+    __slots__ = ("ctx", "n_sps", "compact_state", "row_compact", "want_coupling", "want_coarse")
 
     def __init__(self, *, mesh, ops, ghost_provider, mu, mach_ref, low_mach, mu_t, n_sps: int,
                  nu_av=None, flat=None, compact_state: Optional[Callable] = None, row_compact=None,
@@ -59,27 +58,26 @@ class MeanFlowBlockAssembler:
         self.compact_state = compact_state
         self.row_compact = None if row_compact is None else np.asarray(row_compact, dtype=np.int64)
         self.want_coupling = bool(want_coupling)
-        self.coarse_weights = None
+        self.want_coarse = False
 
     def __call__(self, u0_flat, r0_flat):
         u_dev = u0_flat.reshape(-1, self.n_sps, u0_flat.shape[-1])
         r = to_host(r0_flat).reshape(u_dev.shape[0], self.n_sps, -1)
         if self.row_compact is None:
             return assemble_mean_flow_blocks(self.ctx, to_host(u_dev), residual=r,
-                                             want_coupling=self.want_coupling, coarse_weights=self.coarse_weights)
+                                             want_coupling=self.want_coupling, want_coarse=self.want_coarse)
         # halo 交换在状态自己的数组模块上做（多 GPU 的交换器收 cupy 数组），再搬回主机
         U = np.ascontiguousarray(to_host(self.compact_state(u_dev)))
         R = np.zeros(U.shape[:2] + (r.shape[-1],))
         R[self.row_compact] = r
         n_prism = int(self.ctx.mesh.n_prism_cells)
-        if self.coarse_weights is None:
+        if not self.want_coarse:
             out = assemble_mean_flow_blocks(self.ctx, U, residual=R, want_coupling=self.want_coupling)
             return select_rows(out, self.row_compact, n_prism, self.want_coupling)
-        # 单元级粗块：限制权重放进紧凑空间（halo 行为 0，它们的行贡献本就不属于本 rank），粗块分 rank 内 / 跨 rank
-        W = np.zeros(U.shape[:2])
-        W[self.row_compact] = self.coarse_weights
-        out = assemble_mean_flow_blocks(self.ctx, U, residual=R, coarse_weights=W)
-        return select_rows(out[:2], self.row_compact, n_prism, False) + select_coarse_rows(out[2], self.row_compact)
+        # 粗层块与细层块同一约定：对角块按行单元取出，耦合块分 rank 内 / 跨 rank
+        out = assemble_mean_flow_blocks(self.ctx, U, residual=R, want_coarse=True)
+        return (select_rows(out[:2], self.row_compact, n_prism, False)
+                + select_rows(out[2:], self.row_compact, n_prism, True))
 
 
 def select_rows(out, row_compact, n_prism_compact: int, want_coupling: bool):

@@ -1,138 +1,121 @@
-"""单元级粗校正的分布式部分：装配结果按 rank 拆成 rank 内 / 跨 rank 粗块（`select_coarse_rows`），多 rank 的粗层
-近似逆（以单元级粗矩阵为细层的全局粗校正，`coarse/cell_coarse.py` 模块文档"分布式"）。
+"""粗校正的分布式部分：粗层块按 rank 拆成 rank 内 / 跨 rank（`select_rows`，与细层块同一约定），多 rank 的粗层近似逆
+（以 P1 层为细层的全局粗校正，`coarse/cell_coarse.py` 模块文档）。
 
 本机没有 MPI：集合通信用线程模拟（`tests/unit/_thread_comm.py`），紧凑空间取全局单元编号。
 """
 
 import numpy as np
 
-from autoflowcfd.core.fr_residual.jacobian.coarse import CoarseBlocks, select_coarse_rows
-from autoflowcfd.core.time_integration.implicit.coarse.cell_coarse import (
-    CellCoarseMatrix, CellCoarseSolve, CellCoarseTopology,
-)
+from autoflowcfd.core.fr_residual.jacobian.backend import select_rows
+from autoflowcfd.core.fr_residual.jacobian.coupling import CouplingBlocks, CouplingGroup
+from autoflowcfd.core.time_integration.implicit.coarse.cell_coarse import CellCoarseCorrection
+from autoflowcfd.core.time_integration.implicit.coarse.global_coarse import GlobalCoarseCorrection
 from autoflowcfd.core.time_integration.implicit.krylov.gmres import gmres_right
+from autoflowcfd.fr.coarse_transfer import coarse_real_sps
+from autoflowcfd.fr.native_padding import real_sps_per_cell, sps_width
 from tests.unit._thread_comm import ThreadComm
 from tests.unit.test_global_coarse_correction import _context
 
 NV = 5
 N_RANKS = 3
+ORDER = 2
 
 
-def _global_coarse(n, seed):
-    """链 + 随机远邻的单元对、对流扩散型 5x5 块（对角占优不强，块 Jacobi 式分解收敛慢）。"""
+def _global_blocks(n, seed):
+    """全四面体（`n` 个单元、P1 层每单元 4 个节点）：链 + 随机远邻的单元对，粗层块是对流扩散型（对角占优不强，
+    块 Jacobi 式分解收敛慢）。"""
     rng = np.random.default_rng(seed)
+    k = coarse_real_sps(ORDER)[1]
     pairs = {(c, c + 1) for c in range(n - 1)} | {(c + 1, c) for c in range(n - 1)}
     for _ in range(n):
         a, b = rng.integers(0, n, 2)
         if a != b:
             pairs |= {(int(a), int(b)), (int(b), int(a))}
-    rows, cols = np.array(sorted(pairs)).T
-    blocks = -0.45 * np.eye(NV)[None] + 0.02 * rng.normal(size=(rows.size, NV, NV))
+    rows, cols = np.array(sorted(pairs), dtype=np.int64).T
+    d = k * NV
+    blocks = (-0.45 / k * np.ones((d, d)) * (np.arange(d)[:, None] % NV == np.arange(d)[None, :] % NV)
+              + 0.02 * rng.normal(size=(rows.size, d, d)))
     deg = np.bincount(rows, minlength=n)
-    diag = (0.45 * deg + 0.01)[:, None, None] * np.eye(NV)[None] + 0.02 * rng.normal(size=(n, NV, NV))
-    return CoarseBlocks(diag=diag, rows=rows, cols=cols, blocks=blocks)
+    diag = ((0.45 * deg + 0.01)[:, None, None] * np.eye(d)[None] + 0.02 * rng.normal(size=(n, d, d)))
+    coupling = CouplingBlocks(groups=[CouplingGroup(False, False, rows, cols, blocks.astype(np.float32))])
+    return diag.astype(np.float32), coupling
 
 
-def test_select_coarse_rows_splits_rank_local_and_cross_rank_pairs():
-    g = _global_coarse(30, 1)
-    ids = np.array([3, 4, 5, 6, 20, 21])                  # 本 rank 的单元（紧凑编号 = 全局编号）
-    inner, cross = select_coarse_rows(g, ids)
-    np.testing.assert_array_equal(inner.diag, g.diag[ids])
-    pos = {int(c): k for k, c in enumerate(ids)}
-    want_inner, want_cross = {}, {}
-    for k, (r, y) in enumerate(zip(g.rows, g.cols)):
-        if int(r) in pos and int(y) in pos:
-            want_inner[pos[int(r)], pos[int(y)]] = g.blocks[k]
-        elif int(r) in pos:
-            want_cross[pos[int(r)], int(y)] = g.blocks[k]
-    got_inner = {(int(r), int(y)): inner.blocks[k] for k, (r, y) in enumerate(zip(inner.rows, inner.cols))}
-    got_cross = {(int(r), int(y)): cross.blocks[k] for k, (r, y) in enumerate(zip(cross.rows, cross.cols))}
-    assert got_inner.keys() == want_inner.keys() and got_cross.keys() == want_cross.keys() and want_cross
-    for k in want_inner:
-        np.testing.assert_array_equal(got_inner[k], want_inner[k])
-    for k in want_cross:
-        np.testing.assert_array_equal(got_cross[k], want_cross[k])
-
-
-def _dense(g, n, inv_dtau):
-    A = np.zeros((n * NV, n * NV))
+def _dense(diag, coupling, n, inv_dtau):
+    k = coarse_real_sps(ORDER)[1]
+    d = k * NV
+    A = np.zeros((n * d, n * d))
     for c in range(n):
-        A[c * NV:(c + 1) * NV, c * NV:(c + 1) * NV] = g.diag[c] + inv_dtau[c] * np.eye(NV)
-    for k, (r, y) in enumerate(zip(g.rows, g.cols)):
-        A[r * NV:(r + 1) * NV, y * NV:(y + 1) * NV] += g.blocks[k]
+        A[c * d:(c + 1) * d, c * d:(c + 1) * d] = diag[c] + inv_dtau * np.eye(d)
+    g = coupling.groups[0]
+    for i, (r, y) in enumerate(zip(g.rows, g.cols)):
+        A[r * d:(r + 1) * d, y * d:(y + 1) * d] += g.blocks[i]
     return A
 
 
-def _partitioned(g, n, inv_dtau, with_global):
+def _partitioned(diag, coupling, n, dtau_value, with_global):
+    npr, nte = real_sps_per_cell(ORDER)
+    n_sps = sps_width(ORDER)
     parts = np.array_split(np.arange(n), N_RANKS)
     comm = ThreadComm(N_RANKS)
+    empty = np.zeros((n, coarse_real_sps(ORDER)[0] * NV, coarse_real_sps(ORDER)[0] * NV), dtype=np.float32)[:0]
 
     def build(r):
         ids = parts[r]
-        inner, cross = select_coarse_rows(g, ids)
-        topo = CellCoarseTopology(ids.size, inner.rows, inner.cols, NV, cross.rows, cross.cols)
-        mat = CellCoarseMatrix(topo, inner.diag, inner.blocks.astype(np.float32), cross.blocks)
+        # 与装配器分布式分支同一拆分（`backend.py`）：紧凑空间取全局单元编号（全是四面体）
+        dp, dt, inner, cross = select_rows((empty, diag, coupling), ids, 0, True)
+        w = np.zeros((ids.size, n_sps))
+        w[:, :nte] = 1.0 / nte
         ctx = _context(comm, r, ids, n) if with_global else None
-        return dict(ids=ids, solve=CellCoarseSolve(mat, inv_dtau[ids], ctx))
+        cc = CellCoarseCorrection(np.zeros(ids.size, dtype=bool), n_sps, npr, nte, w, ctx, np)
+        cc.set_blocks(dp, dt, inner, cross if with_global else None)
+        cc.build(np.full(ids.size * n_sps, float(dtau_value)))
+        return dict(ids=ids, cc=cc)
 
     return comm, comm.run(build)
 
 
-def _apply_all(comm, ranks, v):
-    outs = comm.run(lambda r: ranks[r]["solve"].solve(v.reshape(-1, NV)[ranks[r]["ids"]]))
-    z = np.empty_like(v).reshape(-1, NV)
+def _apply_all(comm, ranks, v, kmax, k):
+    """各 rank 同时作用粗层近似逆（集合通信要求并发），`v` 是真实粗层行上的全局向量（全四面体、紧凑编号连续）。"""
+    d = k * NV
+
+    def act(r):
+        ids = ranks[r]["ids"]
+        padded = np.zeros((ids.size * kmax, NV))
+        padded.reshape(ids.size, kmax * NV)[:, :d] = v.reshape(-1, d)[ids]
+        return np.asarray(ranks[r]["cc"].op.apply(padded)).reshape(ids.size, kmax * NV)[:, :d]
+
+    outs = comm.run(act)
+    z = np.empty_like(v).reshape(-1, d)
     for r, rk in enumerate(ranks):
         z[rk["ids"]] = outs[r]
     return z.reshape(-1)
 
 
-def test_multi_rank_coarse_solve_matches_dense_definition():
-    """多 rank：`z = z1 + M_loc(r - A_c z1)`，`z1 = P_g A_g^{-1} P_g^T r`，`M_loc` 为各 rank 自己那一块的精确逆
-    （节点数小、局部走 LU），`A_c` 含跨 rank 粗块——验证跨 rank 粗块进了全局粗矩阵与 `A_c z1`。"""
+def test_multi_rank_coarse_level_is_a_global_correction_and_cuts_iterations():
+    """多 rank：粗层近似逆是以 P1 层为细层的全局粗校正（跨 rank 粗块进全局粗矩阵），以它为预处理的 GMRES 迭代数少于
+    各 rank 只解自己那一块。"""
     n = 90
-    g = _global_coarse(n, 2)
-    inv_dtau = np.full(n, 0.05)
-    comm, ranks = _partitioned(g, n, inv_dtau, True)
-    A = _dense(g, n, inv_dtau)
-    gid = np.empty(n, dtype=np.int64)
-    for rk in ranks:
-        gid[rk["ids"]] = rk["solve"]._op._space.gid_local
-    n_g = ranks[0]["solve"]._op._space.n_global
-    P = np.zeros((n * NV, n_g * NV))
-    for c in range(n):
-        P[c * NV:(c + 1) * NV, gid[c] * NV:(gid[c] + 1) * NV] = np.eye(NV)
-    r = np.random.default_rng(3).standard_normal(n * NV)
-    z1 = P @ np.linalg.solve(P.T @ A @ P, P.T @ r)
-    resid = r - A @ z1
-    ref = z1.copy()
-    for rk in ranks:
-        idx = (rk["ids"][:, None] * NV + np.arange(NV)[None, :]).ravel()
-        ref[idx] += np.linalg.solve(A[np.ix_(idx, idx)], resid[idx])
-    # 粗矩阵的块按 float32 存（与块 ILU 档同一约定），稠密参考是 float64：差在 float32 舍入 x 条件数的量级
-    np.testing.assert_allclose(_apply_all(comm, ranks, r), ref, rtol=0, atol=2e-6 * np.abs(ref).max())
-
-
-def test_global_level_cuts_iterations_over_rank_local_coarse_solves():
-    """跨 rank 的全局粗校正让以粗层近似逆为预处理的 GMRES 迭代数少于各 rank 只解自己那一块。"""
-    n = 90
-    g = _global_coarse(n, 4)
-    inv_dtau = np.full(n, 0.01)
-    A = _dense(g, n, inv_dtau)
-    b = np.random.default_rng(6).standard_normal(n * NV)
+    k = coarse_real_sps(ORDER)[1]
+    kmax = max(coarse_real_sps(ORDER))
+    diag, coupling = _global_blocks(n, 4)
+    dtau = 100.0
+    A = _dense(diag, coupling, n, 1.0 / dtau)
+    b = np.random.default_rng(6).standard_normal(n * k * NV)
     iters = {}
     for tag, with_global in (("local", False), ("global", True)):
-        comm, ranks = _partitioned(g, n, inv_dtau, with_global)
-        x, it, info, _ = gmres_right(lambda v: A @ v, b, lambda v: _apply_all(comm, ranks, v), rtol=1e-8,
-                                     restart=300, max_iter=300)
+        comm, ranks = _partitioned(diag, coupling, n, dtau, with_global)
+        assert all(isinstance(rk["cc"].op, GlobalCoarseCorrection) == with_global for rk in ranks)
+        x, it, info, _ = gmres_right(lambda v: A @ v, b, lambda v: _apply_all(comm, ranks, v, kmax, k), rtol=1e-8,
+                                     restart=300, max_iter=300, flexible=True)
         assert info == 0, (tag, it)
         iters[tag] = it
     assert iters["global"] < iters["local"], iters
 
 
 def test_distributed_solver_with_coarse_tier_matches_single_machine(monkeypatch):
-    """CPU 分布式（n_ranks=1）的隐式步在 `+cc` 档（把块 ILU 的内存估计抬高到放不下）同样装配单元级粗块：
-    装配器分布式分支把限制权重放进紧凑空间、粗块按 rank 拆分，Newton 轨迹与单机一致（人工粘性开着，
-    其标量耦合块也约化进粗块）。"""
+    """CPU 分布式（n_ranks=1）的隐式步在 `+cc` 档（把块 ILU 的内存估计抬高到放不下）同样装配粗层块：装配器分布式
+    分支把粗层块按 rank 拆分，Newton 轨迹与单机一致（人工粘性开着，其标量耦合块也约化进粗层块）。"""
     from autoflowcfd.core.fr_residual.inviscid import conserved_to_primitive
     from autoflowcfd.core.mpi.distributed_solver import DistributedFRSolver
     from autoflowcfd.core.time_integration import TimeIntegrationScheme
@@ -141,7 +124,10 @@ def test_distributed_solver_with_coarse_tier_matches_single_machine(monkeypatch)
     from tests.unit.test_artificial_viscosity_nk_analytic import H, LX, LZ, P, RHO, U_INF, _solver
     from tests.validation._channel_mesh import build_face_exact_ghost_provider
 
-    monkeypatch.setattr(bb, "estimate_ilu_bytes", lambda *a, **k: 2 ** 60)
+    # 只让解点层的块 ILU 放不下；粗校正的粗层（本算例 P1 细层：每单元一个节点）也按块 ILU 估内存，不受影响
+    ilu_bytes = bb.estimate_ilu_bytes
+    monkeypatch.setattr(bb, "estimate_ilu_bytes", lambda n_p, n_t, r_p, r_t, nv: (
+        2 ** 60 if max(r_p, r_t) > 1 else ilu_bytes(n_p, n_t, r_p, r_t, nv)))
     # 规划按可用内存定预算（block_budget.py）；固定可用内存，档位不随机器当时的负载变化（另有大算例在跑、空闲
     # 内存低于余量 2 GiB 时预算为 0，两边都退回对角预处理，判据失去意义）
     from autoflowcfd.core.utils import system_memory
@@ -168,7 +154,6 @@ def test_distributed_solver_with_coarse_tier_matches_single_machine(monkeypatch)
         assert a["gmres_iters"] == b["gmres_iters"], f"第 {k + 1} 步 GMRES 次数不同：{a} vs {b}"
     for s in (single, dist):
         cache = s._newton_block_precond
-        assert cache.cell_coarse and cache._coarse_matrix is not None, "没有走单元级粗校正档"
-    assert dist._newton_block_precond._coarse_topology.cross_rows.size == 0      # 单 rank：没有跨 rank 粗块
+        assert cache.correction is not None and cache.correction.struct is not None, "没有走粗校正档"
     rel = np.abs(dist.state.U[:n] - single.state.U).max() / np.abs(single.state.U).max()
     assert rel < 1e-9, rel

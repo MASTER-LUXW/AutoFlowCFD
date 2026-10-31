@@ -1,279 +1,234 @@
-"""AutoFlowCFD V2.0 - 块 Jacobi 档的单元级叠加性粗校正（P>=1 平均流）。
+"""AutoFlowCFD V2.0 - 块 Jacobi 档的叠加性粗校正（P>=1 平均流）：P1 层（P1 细层为 P0 层）。
 
-## 为什么需要（cube_demo 粗网格 SA P2，第 300 步状态，同一 Newton 线性系统，restart 40、eta 0.1）
+## 为什么需要
 
 P2 大网格上平均流的面邻居耦合块放不下（每对单元 90x90 量级，合计几十 GB），平均流只能用块 Jacobi
 （`block_budget.py` 的"两份 / 单份"档），没有块 ILU 档的多层粗空间（`multilevel.py`）。块 Jacobi 只在单元内
-起作用，大 CFL 下全局的光滑模态（低马赫下的压力-速度耦合、尾迹里的长程对流）只能靠 GMRES 一次一层地传：
+起作用，大 CFL 下全局模态（低马赫下的压力-速度耦合、尾迹里的长程对流）只能靠 GMRES 一次一层地传。cube_demo
+粗网格 SA P2 第 390 步状态（只平均流的同一线性系统）：湍流块 10~16 次，平均流 74 次（CFL 2000）、200 次停在 0.29
+（CFL 8000），平均流预处理是整个线性求解的瓶颈。
 
-    CFL      块 Jacobi                          + 本文件的粗校正
-    1000     42 次 228 s，非线性比 0.984        29 次 172 s，非线性比 0.964
-    4000     294 次停在 0.551，非线性比 1.544   277 次达到 0.1，非线性比 0.956
+## 为什么是 P1 层，不是每单元一个节点
 
-CFL 4000 时块 Jacobi 的线性求解停滞、整步残差变大（该步被拒、CFL 被打回）；加粗校正后同一系统可解、步可
-接受——线性求解不再给 CFL 增长封顶。
+此前（2026-10-16 至 10-31）粗空间只有单元均值：块 Jacobi 管单元内、粗校正管单元均值，单元间耦合里的**单元内线性
+分布**没人管——它恰恰是高阶格式的主要单元间耦合（迹由单元内分布决定）。同一 Newton 线性系统、`rtol` 0.1（原型，
+P0 / P1 层都按同一块组装；P0 粗层为精确解，P1 层为多层 K 循环）：
+
+    方柱 SA P2（2.46 万棱柱）          CFL 5000    CFL 5e4
+      块 Jacobi                         0.75 停滞   0.80 停滞
+      + P0 粗校正                       106 次      227 次
+      + P1 层粗校正                     35 次       60 次
+      完整块 ILU 多层（参照，放不下）   21 次       39 次
+
+    混合网格（7968 棱柱 + 4.98 万四面体）CFL 2000   CFL 2e4
+      块 Jacobi                         0.87 停滞   0.87 停滞
+      + P0 粗校正                       0.82 停滞   0.95 停滞
+      + P1 层粗校正                     69 次       185 次到 0.45
+      完整块 ILU 多层                   60 次       289 次
+
+生产对比（2026-10-31，cube_demo 粗网格 28.6 万单元 SA P2，同一 checkpoint 第 390 步起 30 步，CFL 1700 起，墙钟相同）：
+
+                                 P0 粗校正（重启 60）   P1 层（重启 45）
+    耗时                         19148 s                19239 s
+    CFL 终值                     8372（线性用满被封顶） 26967（线性全部达到容差）
+    GMRES 合计                   3260 次                2812 次
+    平均流残差每小时下降         0.018 个数量级         0.037 个数量级
+    湍流残差每小时下降           0.041 个数量级         0.056 个数量级
+
+低 CFL 段（到约 5000）GMRES 次数与 P0 相当、每步更贵（装配更慢、内存压力大），收益在 CFL 约 6000 之后：每步残差下降
+与 CFL 大致成正比（CFL 1700~5300 比值约 4e-6），线性求解不再封顶 CFL 才是提速的来源。
+
+P1 层块的内存约为完整块 ILU 的 1/7（cube_demo 粗网格约 3.8 GiB 对 26.7 GiB），放不下时缩短 GMRES 重启长度换内存
+（`blocks/block_budget.py::plan_block_memory`）。小问题大 `dtau` 时不一定占优（108 四面体 P2 强刚度系统：`dtau` 5e-3 /
+2e-2 / 5e-2 时 P0 精确解 33 / 90 / 200 次，P1 层 23 / 107 / 241 次未达容差）。P1 细层没有更低的 P1 层，退到 P0 层（每单元
+一个节点，`fr/coarse_transfer.py::coarse_order`）。
 
 ## 粗空间
 
-每单元一个节点、`n_var` 个守恒变量。延拓 `P` 把节点值放到单元全部真实解点上（零填充槽位取 0），限制 `R`
-按逐解点权重 `w` 求和：
+延拓 `P`（P1 多项式在 P2 解点上求值）与投影 `Pi`（参考单元精确 L2 投影，`Pi P = I`）见 `fr/coarse_transfer.py`，投影
+方式决定成败（那里的模块文档）。粗层矩阵
 
-    (R v)[c] = sum_s w[c, s] v[c, s]
-    A_c = R (J + I/dtau) P：  对角块 sum_s w_s sum_t J_cc[s,:,t,:] + diag(sum_s w_s / dtau_s)
-                              耦合块 sum_s w_s sum_t J_cy[s,:,t,:]（面邻居单元对）
+    A_1 = Pi (J + I/dtau) P：对角块 Pi_c J_cc P_c + I/dtau_1，耦合块 Pi_c J_cy P_y（面邻居单元对）
 
-`J_cc` 与 `J_cy` 的单元对 5x5 约化由解析装配器在面核里流式算出、不存完整耦合块
-（`fr_residual/jacobian/coarse.py`），伪时间项在这里按当前 `dtau` 加。
-
-## 限制权重
-
-真实解点上的均匀权重：合计为单元体积，就是正性限制器给 Newton 残差范数的那一组 `norm_weights`（`w = V / n_real`），
-不另算一份；块 ILU 档多层预处理的 p 层与分布式全局粗校正从解点层限制时用同一组（`multilevel.py` 模块文档"p 层的
-限制权重"）。合计为单元体积而不是取 1：粗层 K 循环的内层 GMRES 在粗层残差的 2 范数里最小化，各单元的行须是同一
-种量（单元积分）。2026-10-24 第 300 步状态 CFL 1000：四面体行取 1 时 GMRES 29 次，按体积缩放后 24 次（块 Jacobi 42 次）。
-
-单元积分权重（解点求积权重 x det J）不用：P2 四面体顶点是 -V/20，负权重让 `R` 不再是正的平均；P2 棱柱三角形顶点是
-0。2026-10-31 同一线性系统（cube_demo 粗网格 P2 第 390 步状态，只平均流）对照棱柱积分权重 + 四面体均匀：CFL 2000
-GMRES 68 次对 74 次，CFL 8000 都用满 200 次（0.305 对 0.289），没有实质差别，留一条规则。
+由解析装配器在面核里流式约化、不存完整耦合块（`fr_residual/jacobian/coarse.py`）。伪时间项：`dtau` 在单元内一致时
+`Pi diag(1/dtau) P = I/dtau` 严格成立；对角位移（`blocks/precond_shift.py`）让它逐解点不同时，取单元内 `1/dtau` 的
+均值（`dtau_1`），近似只影响预处理。
 
 ## 粗层近似逆与组合
 
-粗矩阵上用现有的聚合多层 K 循环（`multilevel.py`，每节点 1 个"解点"、没有 p 层；节点数不超过最粗层上限时
-直接稀疏 LU）。与细层块 Jacobi **加性**组合：
+`A_1` 与块 ILU 档的细层同一种结构（对角块 + 耦合块 CSR + 逐节点 `dtau`），直接交给同一个工厂
+（`selection.py`）：多层 K 循环（P1 层是"细层"，先 p 粗化到每单元一个节点，再聚合），分布式时外面叠全局粗校正
+（跨 rank 粗块由装配器分布式分支给出，与块 ILU 档同一结构）。P1 层各节点的行是单位体积上的量，p 层与全局粗校正的
+限制权重 `w_1 = P^T w`（`w` 是解点层合计为单元体积的权重，`multilevel.py` 模块文档"p 层的限制权重"）。
 
-    z = M_bj^{-1} v + P W R v
+与细层块 Jacobi **加性**组合：
 
-乘性（粗校正在前、块 Jacobi 后光滑，细层残差用矩阵自由 `J`）同一系统更差且每次作用多一次残差求值；粗层内
-再套 GMRES 解到 1e-2 没有收益（2026-10-16）。K 循环让作用非线性，但非线性部分落在 `P` 的值域里，GMRES 只为
-它存每单元 `n_var` 个数（`krylov/gmres.py` 模块文档"部分灵活"）。
+    z = M_bj^{-1} v + P W_1 Pi v
 
-## 分布式
-
-各 rank 的粗矩阵行是本 rank 的单元；列在 halo 上的单元对（跨 rank 粗块）由装配器单独给出
-（`fr_residual/jacobian/coarse.py::select_coarse_rows`）。多 rank 时粗层近似逆是以单元级粗矩阵为细层的全局
-粗校正（`global_coarse.py::GlobalCoarseCorrection`）：本 rank 的 K 循环（或 LU）处理 rank 内耦合，跨 rank 粗块
-进各 rank 冗余直接解的全局粗矩阵——与块 ILU 档"本 rank 多层 + 全局粗校正"同一结构。限制 / 延拓只涉及本 rank
-单元，每次作用一次 `allreduce`。
+乘性（粗校正在前、块 Jacobi 后光滑，细层残差用矩阵自由 `J`）同一系统更差且每次作用多一次残差求值；粗层内再套 GMRES
+解到 1e-2 没有收益（2026-10-16）。K 循环让作用非线性，但非线性部分落在 `P` 的值域里，GMRES 只为它存粗层向量
+（真实粗层解点上的值，`krylov/gmres.py` 模块文档"部分灵活"）。
 """
+
+from typing import Any, List, Tuple
 
 import numpy as np
 
-from ..blocks.block_ilu import BlockCouplingStructure
+from autoflowcfd.core.utils.array_module import array_module, to_host
+from autoflowcfd.fr.coarse_transfer import coarse_order_transfer, coarse_real_sps
+from autoflowcfd.fr.native_padding import order_of_real_sps
+
+from ..blocks.block_ilu import BlockCouplingStructure, flatten_cell_blocks
+from ..blocks.cell_blocks import CellBlockJacobian
 from ..blocks.preconditioner import PseudoTransientDiagonal
+from ..krylov.gmres import add_prolonged
 
 
 def mean_coarse_available(n_real_prism: int, n_real_tet: int) -> bool:
-    """平均流块 Jacobi 档能否叠加单元级粗校正：P>=1（每单元不止一个真实解点；P0 的块 Jacobi 本身就是单元级，
-    有面邻居耦合块时走块 ILU）。单机与分布式都可用（模块文档"分布式"）。"""
+    """平均流块 Jacobi 档能否叠加粗校正：P>=1（每单元不止一个真实解点；P0 的块 Jacobi 本身就是单元级，有面邻居
+    耦合块时走块 ILU）。单机与分布式都可用。"""
     return max(int(n_real_prism), int(n_real_tet)) > 1
 
 
-class CellCoarseTopology:
-    """粗矩阵的稀疏结构（面邻居单元对，行内按列排序）与聚合层次：只依赖网格，跨装配复用。"""
+class CellOrderTransfer:
+    """逐单元的投影与延拓（`fr/coarse_transfer.py` 的参考矩阵按单元类型分组作用，与状态同一数组模块）。
 
-    __slots__ = ("n_nodes", "n_var", "rows", "cols", "order", "indptr", "hierarchy", "cross_rows", "cross_cols",
-                 "_global_space")
+    `groups`：每类单元一组 `(rows, coarse, P)`：`rows (n_T, m)` 细层场行号，`coarse (n_T, k)` 紧凑粗层向量（只含
+    真实粗层解点）行号，`P (m, k)` 延拓。"""
 
-    def __init__(self, n_nodes: int, rows, cols, n_var: int = 5, cross_rows=None, cross_cols=None):
-        """`rows/cols`：装配器给出的单元对（每对一次、不含对角），顺序就是之后各次装配给出块的顺序。
-        `cross_rows/cross_cols`：分布式的跨 rank 单元对（行为本 rank 单元、列为 halo 紧凑编号），单机为 None。"""
-        from .aggregation import build_hierarchy
-        from .multilevel import COARSEST_DOF
+    __slots__ = ("n_cells", "n_sps", "n_coarse_sps", "n_coarse_rows", "groups", "_project", "_real_coarse", "_xp")
 
-        self.n_nodes, self.n_var = int(n_nodes), int(n_var)
-        self.rows = np.ascontiguousarray(rows, dtype=np.int64)
-        self.cols = np.ascontiguousarray(cols, dtype=np.int64)
-        if np.any(self.rows == self.cols):
-            raise ValueError("粗层耦合块的单元对不能含对角（对角块单独给出）")
-        self.order = np.lexsort((self.cols, self.rows))
-        r, c = self.rows[self.order], self.cols[self.order]
-        if r.size > 1 and np.any((r[1:] == r[:-1]) & (c[1:] == c[:-1])):
-            raise ValueError("粗层耦合块的单元对有重复")
-        self.indptr = np.concatenate([[0], np.cumsum(np.bincount(r, minlength=self.n_nodes))]).astype(np.int64)
-        coarsest = max(1, COARSEST_DOF // self.n_var)
-        self.hierarchy = build_hierarchy(self.indptr, c, self.n_nodes, coarsest) if self.n_nodes > coarsest else []
-        self.cross_rows = None if cross_rows is None else np.ascontiguousarray(cross_rows, dtype=np.int64)
-        self.cross_cols = None if cross_cols is None else np.ascontiguousarray(cross_cols, dtype=np.int64)
-        self._global_space = None
+    def __init__(self, cell_is_prism, n_sps: int, order: int, xp):
+        cell_is_prism = np.asarray(cell_is_prism, dtype=bool)
+        self.n_cells, self.n_sps, self._xp = cell_is_prism.size, int(n_sps), xp
+        transfer = coarse_order_transfer(order)
+        k_prism, k_tet = coarse_real_sps(order)
+        self.n_coarse_sps = max(k_prism, k_tet)
+        k_cell = np.where(cell_is_prism, k_prism, k_tet)
+        start = np.concatenate([[0], np.cumsum(k_cell)[:-1]]).astype(np.int64)
+        self.n_coarse_rows = int(k_cell.sum())
+        self.groups: List[Tuple] = []
+        self._project: List[Tuple] = []
+        real_coarse = []
+        for is_prism in (True, False):
+            cells = np.nonzero(cell_is_prism == is_prism)[0]
+            if not cells.size:
+                continue
+            prolong, project = transfer.prolong(is_prism), transfer.project(is_prism)
+            m, k = prolong.shape
+            rows = cells[:, None] * self.n_sps + np.arange(m)[None, :]
+            coarse = start[cells][:, None] + np.arange(k)[None, :]
+            self.groups.append((xp.asarray(rows), xp.asarray(coarse), xp.asarray(np.array(prolong))))
+            self._project.append((xp.asarray(cells), xp.asarray(np.array(project)), m, k))
+            real_coarse.append((coarse.ravel(), (cells[:, None] * self.n_coarse_sps + np.arange(k)[None, :]).ravel()))
+        order_idx = np.empty(self.n_coarse_rows, dtype=np.int64)
+        for compact, padded in real_coarse:
+            order_idx[compact] = padded
+        self._real_coarse = order_idx
 
-    def matches(self, rows, cols, cross_rows=None, cross_cols=None) -> bool:
-        def same(a, b):
-            if a is None or b is None:
-                return a is None and b is None
-            return np.asarray(a).shape == b.shape and np.array_equal(a, b)
-        return (same(rows, self.rows) and same(cols, self.cols) and same(cross_rows, self.cross_rows)
-                and same(cross_cols, self.cross_cols))
+    def restrict(self, v):
+        """`Pi v`：`(n_cells * n_sps, n_var)` -> 主机 `(n_cells * n_coarse_sps, n_var)`（零填充槽位为 0）。"""
+        xp = self._xp
+        nv = v.shape[1]
+        v3 = v.reshape(self.n_cells, self.n_sps, nv)
+        out = xp.zeros((self.n_cells, self.n_coarse_sps, nv))
+        for cells, project, m, k in self._project:
+            out[cells, :k] = project @ v3[cells, :m]
+        return np.ascontiguousarray(to_host(out), dtype=np.float64).reshape(-1, nv)
 
-    def global_space(self, struct, ctx):
-        """多 rank 的全局粗空间（拓扑量，首次构造时各 rank 同时调用：其中有 allgather 与 halo 交换）。"""
-        from .global_coarse import GlobalCoarseSpace
+    def compact(self, c_padded):
+        """粗层向量（主机，含零填充槽位）-> 紧凑粗层向量（与状态同一数组模块）。"""
+        c = c_padded[self._real_coarse]
+        return c if self._xp is np else self._xp.asarray(c)
 
-        if self._global_space is None:
-            self._global_space = GlobalCoarseSpace(struct, False, ctx)
-        return self._global_space
+    def weights(self, row_weights_host):
+        """解点层限制权重 `(n_cells, n_sps)` -> 粗层 `w_1 = P^T w`（主机 `(n_cells, n_coarse_sps)`，合计不变）。"""
+        out = np.zeros((self.n_cells, self.n_coarse_sps))
+        for (rows, _, prolong), (cells, _, m, k) in zip(self.groups, self._project):
+            c = to_host(cells)
+            out[c, :k] = row_weights_host[c, :m] @ to_host(prolong)
+        return out
 
-    def structure(self, blocks) -> BlockCouplingStructure:
-        """本次装配的耦合块（与 `rows/cols` 同序，`(n_pairs, n_var, n_var)`）-> 块 CSR。"""
-        nv2 = self.n_var * self.n_var
-        data = np.ascontiguousarray(np.asarray(blocks)[self.order], dtype=np.float32).reshape(-1)
-        return BlockCouplingStructure.from_csr(
-            self.indptr, self.cols[self.order], np.arange(self.rows.size, dtype=np.int64) * nv2, data,
-            np.ones(self.n_nodes, dtype=np.int64), self.n_var)
-
-
-class CellCoarseMatrix:
-    """一次装配的粗矩阵（不含伪时间项）：`diag (n_nodes, n_var, n_var)` 与面邻居耦合块的块 CSR；分布式另有跨 rank
-    粗块（与 `topology.cross_rows/cross_cols` 同序）。"""
-
-    __slots__ = ("topology", "diag", "struct", "cross_blocks")
-
-    def __init__(self, topology: CellCoarseTopology, diag, blocks, cross_blocks=None):
-        self.topology = topology
-        self.diag = np.ascontiguousarray(diag, dtype=np.float64)
-        self.struct = topology.structure(blocks)
-        if (cross_blocks is None) != (topology.cross_rows is None):
-            raise ValueError("跨 rank 粗块与拓扑不一致（分布式两者都有、单机都没有）")
-        self.cross_blocks = None if cross_blocks is None else np.ascontiguousarray(cross_blocks, dtype=np.float32)
-
-    def ptc_diagonal(self, weights, dtau_flat, n_sps: int):
-        """`sum_s w_s / dtau_s`（`(n_nodes,)`，主机 float64）。"""
-        from autoflowcfd.core.utils.array_module import to_host
-
-        w = to_host(weights).reshape(self.topology.n_nodes, n_sps)
-        dtau = to_host(dtau_flat).reshape(self.topology.n_nodes, n_sps)
-        return (w / dtau).sum(axis=1)
-
-    def scipy_matrix(self, inv_dtau=None):
-        """整个粗矩阵（scipy CSR，测试与诊断用）。"""
-        import scipy.sparse as sps
-
-        n, nv, s = self.topology.n_nodes, self.topology.n_var, self.struct
-        rows = np.repeat(np.arange(n), np.diff(s.indptr))
-        blocks = s.data.reshape(-1, nv, nv).astype(np.float64)
-        diag = self.diag.copy()
-        if inv_dtau is not None:
-            diag += inv_dtau[:, None, None] * np.eye(nv)
-        row_node = np.concatenate([np.repeat(np.arange(n), nv * nv), np.repeat(rows, nv * nv)])
-        col_node = np.concatenate([np.repeat(np.arange(n), nv * nv), np.repeat(s.cols, nv * nv)])
-        a = np.tile(np.repeat(np.arange(nv), nv), n + rows.size)
-        b = np.tile(np.tile(np.arange(nv), nv), n + rows.size)
-        vals = np.concatenate([diag.reshape(-1), blocks.reshape(-1)])
-        return sps.csr_matrix((vals, (row_node * nv + a, col_node * nv + b)), shape=(n * nv, n * nv))
+    def mean_inverse_dtau(self, dtau_flat):
+        """粗层 `dtau_1`（主机，`(n_cells * n_coarse_sps,)`）：单元内 `1/dtau` 在真实解点上的均值（模块文档）。"""
+        inv = 1.0 / np.asarray(to_host(dtau_flat), dtype=np.float64).reshape(self.n_cells, self.n_sps)
+        out = np.empty((self.n_cells, self.n_coarse_sps))
+        for cells, _, m, _ in self._project:
+            c = to_host(cells)
+            out[c] = 1.0 / inv[c, :m].mean(axis=1, keepdims=True)
+        return out.reshape(-1)
 
 
-class _CellLU(PseudoTransientDiagonal):
-    """节点数不超过最粗层上限时的精确粗解（稀疏 LU）；接口与对角预处理相同（全局粗校正的局部部分也用它）。"""
+class CellCoarseCorrection:
+    """块缓存持有的粗校正状态：转移算子与工厂跨装配复用（拓扑量），粗层块每次装配更新，粗层近似逆按 `dtau` 复用
+    （判据在 `BlockJacobiCache._stale_against`）。"""
 
-    __slots__ = ("_lu",)
+    __slots__ = ("transfer", "factory", "cell_is_prism", "n_var", "k_prism", "k_tet", "fraction", "diag", "off",
+                 "struct", "cross", "op", "op_dtau")
 
-    def __init__(self, matrix: CellCoarseMatrix, dtau_node):
-        from scipy.sparse.linalg import splu
+    def __init__(self, cell_is_prism, n_sps: int, n_real_prism: int, n_real_tet: int, row_weights_host, ctx, xp,
+                 n_var: int = 5):
+        from .selection import CoarsePreconditionerFactory
 
-        super().__init__(dtau_node, matrix.topology.n_var)
-        self._lu = splu(matrix.scipy_matrix(1.0 / np.asarray(dtau_node, dtype=np.float64)).tocsc())
+        order = order_of_real_sps(n_real_prism, n_real_tet)
+        self.cell_is_prism = np.asarray(cell_is_prism, dtype=bool)
+        self.n_var = int(n_var)
+        self.k_prism, self.k_tet = coarse_real_sps(order)
+        self.transfer = CellOrderTransfer(self.cell_is_prism, n_sps, order, xp)
+        n_fine = np.where(self.cell_is_prism, n_real_prism, n_real_tet).sum()
+        self.fraction = float(self.transfer.n_coarse_rows / n_fine)
+        self.factory = CoarsePreconditionerFactory(self.transfer.n_coarse_sps > 1, ctx,
+                                                   self.transfer.weights(row_weights_host))
+        self.diag: Any = None           # 粗层块（每次装配更新）
+        self.off: Any = None
+        self.struct: Any = None
+        self.cross: Any = None
+        self.op: Any = None             # 按 `op_dtau` 构造的粗层近似逆
+        self.op_dtau: Any = None
 
-    def apply(self, v_flat):
-        return self._lu.solve(np.ascontiguousarray(v_flat, dtype=np.float64).reshape(-1)).reshape(v_flat.shape)
+    def clear(self) -> None:
+        self.diag = self.off = self.struct = self.cross = self.op = self.op_dtau = None
 
+    def set_blocks(self, diag_prism, diag_tet, coupling, cross_blocks=None) -> None:
+        """一次装配给出的粗层块（分布式另有跨 rank 粗块）。"""
+        self.clear()
+        n_k = np.where(self.cell_is_prism, self.k_prism, self.k_tet)
+        self.struct = BlockCouplingStructure(coupling, self.cell_is_prism.size, n_k, self.n_var)
+        self.cross = self.factory.cross_coupling(cross_blocks, self.struct)
+        jac = CellBlockJacobian.from_blocks(diag_prism, diag_tet, n_sps=self.transfer.n_coarse_sps, n_var=self.n_var,
+                                            cell_is_prism=self.cell_is_prism, n_real_prism=self.k_prism,
+                                            n_real_tet=self.k_tet)
+        self.diag, self.off = flatten_cell_blocks(jac)
 
-class _LocalCellSolver:
-    """本 rank 粗矩阵的近似逆工厂（`dtau_node -> 预处理子`）：K 循环或 LU。做成类而不是闭包（项目规范）。"""
-
-    __slots__ = ("matrix",)
-
-    def __init__(self, matrix: CellCoarseMatrix):
-        self.matrix = matrix
-
-    def __call__(self, dtau_node):
-        from .multilevel import MultilevelPreconditioner
-
-        m, topo = self.matrix, self.matrix.topology
-        if not topo.hierarchy:
-            return _CellLU(m, dtau_node)
-        off = np.arange(topo.n_nodes, dtype=np.int64) * topo.n_var * topo.n_var
-        return MultilevelPreconditioner(m.diag.reshape(-1).astype(np.float32), off, m.struct, topo.hierarchy,
-                                        dtau_node, 1)
-
-
-class CellCoarseSolve:
-    """给定 `dtau` 下粗矩阵 `A_c` 的近似逆：聚合多层 K 循环，节点数不超过最粗层上限时稀疏 LU；多 rank 时外面叠
-    以单元级粗矩阵为细层的全局粗校正（模块文档"分布式"）。"""
-
-    __slots__ = ("_op", "n_var")
-
-    def __init__(self, matrix: CellCoarseMatrix, inv_dtau, ctx=None):
-        """`ctx`：分布式的 `CoarseCommContext`（单机为 None）；多 rank 时构造是集体调用。"""
-        topo = matrix.topology
-        self.n_var = topo.n_var
-        dtau_node = 1.0 / np.asarray(inv_dtau, dtype=np.float64)
-        local = _LocalCellSolver(matrix)
-        if ctx is None or ctx.n_ranks <= 1:
-            self._op = local(dtau_node)
-            return
-        from autoflowcfd.core.fr_residual.jacobian.coupling import CouplingBlocks, CouplingGroup
-
-        from .global_coarse import CrossRankCoupling, GlobalCoarseCorrection
-
-        if topo.cross_rows is None or topo.cross_cols is None or matrix.cross_blocks is None:
-            raise ValueError("多 rank 的单元级粗校正需要跨 rank 粗块（装配器分布式分支给出）")
-        space = topo.global_space(matrix.struct, ctx)
-        cross = CrossRankCoupling(
-            CouplingBlocks(groups=[CouplingGroup(row_is_prism=False, col_is_prism=False, rows=topo.cross_rows,
-                                                 cols=topo.cross_cols, blocks=matrix.cross_blocks)]),
-            topo.n_nodes, space.gid_compact.size)
-        off = np.arange(topo.n_nodes, dtype=np.int64) * self.n_var * self.n_var
-        self._op = GlobalCoarseCorrection(space, local, matrix.diag.reshape(-1).astype(np.float32), off,
-                                          matrix.struct, cross, dtau_node, 1)
-
-    def solve(self, rc):
-        """`rc`：`(n_nodes, n_var)` 主机数组 -> 同形近似解。"""
-        return np.asarray(self._op.apply(np.ascontiguousarray(rc, dtype=np.float64))).reshape(rc.shape)
+    def build(self, dtau_flat) -> None:
+        """按 `dtau_flat` 构造粗层近似逆（先释放旧的，不同时持有两份）。"""
+        self.op = None
+        self.op = self.factory.make_flat(self.diag, self.off, self.transfer.n_coarse_sps, self.struct, self.cross,
+                                         self.transfer.mean_inverse_dtau(dtau_flat))
 
 
 class CoarseCorrectedPreconditioner:
-    """`z = M_base^{-1} v + P W R v`（模块文档"粗层近似逆与组合"）；接口与 `PseudoTransientDiagonal` 相同，
-    另给出部分灵活的拆分（`apply_split` / `apply_linear` / `coarse_rows`，`krylov/linear_solve.py`）。
+    """`z = M_base^{-1} v + P W_1 Pi v`（模块文档"粗层近似逆与组合"）；接口与 `PseudoTransientDiagonal` 相同，
+    另给出部分灵活的拆分（`apply_split` / `apply_linear` / `coarse_groups`，`krylov/linear_solve.py`）。
     做成类而不是闭包：在整个 Krylov 求解期间存活（项目规范）。"""
 
-    __slots__ = ("base", "coarse", "weights", "real", "n_sps", "coarse_rows", "_xp")
+    __slots__ = ("base", "correction", "coarse_groups", "n_coarse_cols")
 
     flexible = True
     nonlinear_columns = None
 
-    def __init__(self, base: PseudoTransientDiagonal, coarse: CellCoarseSolve, weights, real, n_sps: int):
-        """`weights/real`：`(n_cells, n_sps)` 限制权重与真实解点掩码（与状态同一数组模块）。"""
-        from autoflowcfd.core.utils.array_module import array_module
-
-        self.base, self.coarse = base, coarse
-        self._xp = array_module(weights)
-        self.weights = weights
-        self.real = self._xp.asarray(real, dtype=bool)
-        self.n_sps = int(n_sps)
-        n_cells = self.real.shape[0]
-        cell = self._xp.repeat(self._xp.arange(n_cells, dtype=self._xp.int64), self.n_sps)
-        self.coarse_rows = self._xp.where(self.real.reshape(-1), cell, -1)
-
-    @property
-    def n_coarse_cols(self) -> int:
-        return self.coarse.n_var
+    def __init__(self, base: PseudoTransientDiagonal, correction: CellCoarseCorrection):
+        self.base, self.correction = base, correction
+        self.coarse_groups = correction.transfer.groups
+        self.n_coarse_cols = correction.n_var
 
     @property
     def dtau(self):
         return self.base.dtau
 
     def _coarse_vector(self, v):
-        from autoflowcfd.core.utils.array_module import to_host
-
-        xp, nv = self._xp, self.coarse.n_var
-        rc = (self.weights[:, :, None] * v.reshape(self.real.shape[0], self.n_sps, nv)).sum(axis=1)
-        zc = self.coarse.solve(np.ascontiguousarray(to_host(rc), dtype=np.float64))
-        return zc if xp is np else xp.asarray(zc)
-
-    def prolong_add(self, z, c):
-        """原地 `z += P c`（`z`：`(n_cells * n_sps, n_var)`）。"""
-        nv = self.coarse.n_var
-        z3 = z.reshape(self.real.shape[0], self.n_sps, nv)
-        z3 += self._xp.where(self.real[:, :, None], c[:, None, :], 0.0)
+        c = self.correction
+        return c.transfer.compact(np.asarray(c.op.apply(c.transfer.restrict(v))))
 
     def apply_split(self, v):
         return self.base.apply(v), self._coarse_vector(v)
@@ -283,5 +238,5 @@ class CoarseCorrectedPreconditioner:
 
     def apply(self, v):
         z, c = self.apply_split(v)
-        self.prolong_add(z, c)
+        add_prolonged(array_module(z), z, self.coarse_groups, c)
         return z

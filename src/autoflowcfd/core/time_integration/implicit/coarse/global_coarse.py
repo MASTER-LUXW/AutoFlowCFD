@@ -121,7 +121,7 @@ class GlobalCoarseCorrection(PseudoTransientDiagonal):
     def __init__(self, space: GlobalCoarseSpace, local_factory: Callable, diag, off, struct,
                  cross: CrossRankCoupling, dtau_flat, n_sps: int, row_weights=None):
         """`local_factory(dtau_host)`：按主机端 dtau 构造本 rank 的块 ILU / 多层预处理；`row_weights`：细层
-        `(n_cells, n_sps)` 限制权重，None 为不加权（细层已是节点层）。"""
+        `(n_cells, n_sps)` 限制权重，None 为不加权。"""
         from scipy.sparse import coo_matrix
         from scipy.sparse.linalg import splu
 

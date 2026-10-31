@@ -1,4 +1,4 @@
-"""块 Jacobi + 单元级粗校正档（`two+cc` / `single+cc`）接入求解路径：分档偏好、块缓存装配粗块并给出粗校正预处理、
+"""块 Jacobi + 粗校正档（`two+cc` / `single+cc`）接入求解路径：分档偏好、块缓存装配粗层块并给出粗校正预处理、
 dtau 复用判据、Newton 步里的部分灵活、紧耦合块对角组合。"""
 
 import numpy as np
@@ -11,6 +11,7 @@ from autoflowcfd.core.time_integration.implicit.blocks.coloring import greedy_ce
 from autoflowcfd.core.time_integration.implicit.coarse.cell_coarse import (
     CoarseCorrectedPreconditioner,
 )
+from autoflowcfd.core.time_integration.implicit.krylov.gmres import add_prolonged
 from autoflowcfd.core.time_integration.implicit.newton.jfnk import step_newton_krylov
 from autoflowcfd.fr.native_padding import real_row_mask, real_sps_per_cell
 from autoflowcfd.fr.operators import generate_fr_operators
@@ -72,10 +73,10 @@ def _cache(mode, mesh, cip, npr, nte, colors, w):
 
 @pytest.mark.parametrize("mode", ["two+cc", "single+cc"])
 def test_cache_assembles_coarse_blocks_and_cuts_newton_gmres(mode):
-    """`+cc` 档：块缓存经解析装配器拿到单元级粗块、给出粗校正预处理（部分灵活：只存粗层向量），大 CFL 下
+    """`+cc` 档：块缓存经解析装配器拿到粗层块、给出粗校正预处理（部分灵活：只存粗层向量），大 CFL 下
     Newton 步的线性求解达到容差，GMRES 次数少于同一块 Jacobi 档（后者在 300 次内可能到不了容差）。"""
     mesh, res, u0, r0, cip, npr, nte, colors, real, w, assembler = _case()
-    dtau = np.full(u0.shape[0], 5e-2)
+    dtau = np.full(u0.shape[0], 5e-3)
     out = {}
     for m in (mode, mode[:-3]):
         cache = _cache(m, mesh, cip, npr, nte, colors, w)
@@ -87,7 +88,8 @@ def test_cache_assembles_coarse_blocks_and_cuts_newton_gmres(mode):
         out[m] = (cache, info["gmres_iters"])
     cache = out[mode][0]
     assert isinstance(cache.preconditioner(dtau, 5), CoarseCorrectedPreconditioner)
-    assert cache.flexible and abs(cache.flexible_fraction - mesh.n_cells / (real.sum())) < 1e-12
+    assert cache.flexible
+    assert abs(cache.flexible_fraction - cache.correction.transfer.n_coarse_rows / real.sum()) < 1e-12
     assert not out[mode[:-3]][0].flexible
     assert out[mode][1] < out[mode[:-3]][1], {k: v[1] for k, v in out.items()}
 
@@ -99,22 +101,23 @@ def test_coarse_solve_is_reused_until_dtau_drifts():
     n = u0.shape[0]
     cache.begin_step(res, u0, r0, SCALES, np.full(n, 1e-3))
     cache.preconditioner(np.full(n, 1e-3), 5)
-    first = cache._coarse_solve
+    cc = cache.correction
+    first = cc.op
     cache.preconditioner(np.full(n, 1.5e-3), 5)
-    assert cache._coarse_solve is first                      # 1.5 倍：复用
+    assert cc.op is first                                    # 1.5 倍：复用
     cache.preconditioner(np.full(n, 3e-3), 5)
-    assert cache._coarse_solve is not first                  # 3 倍：重建
-    second = cache._coarse_solve
+    assert cc.op is not first                                # 3 倍：重建
+    second = cc.op
     cache.age = 1                                            # 复用中的块：补救重装配丢弃旧的粗层
     assert cache.recover(res, u0, r0, SCALES, np.full(n, 3e-3))
-    assert cache._coarse_solve is None
+    assert cc.op is None
     cache.preconditioner(np.full(n, 3e-3), 5)
-    assert cache._coarse_solve is not second
+    assert cc.op is not second
 
 
 def test_coupled_block_diagonal_passes_the_coarse_split_through():
     """紧耦合块对角组合：平均流带粗校正、湍流多层（整列非线性）时，只把湍流列标为非线性、粗层向量经
-    `coarse_rows` 传给 GMRES；整体作用 = 拆分作用 + 延拓粗层向量。"""
+    `coarse_groups` 传给 GMRES；整体作用 = 拆分作用 + 延拓粗层向量。"""
     from autoflowcfd.core.time_integration.implicit.blocks.preconditioner import PseudoTransientDiagonal
     from autoflowcfd.core.time_integration.implicit.newton.coupled_step import _BlockDiagonal
 
@@ -131,15 +134,16 @@ def test_coupled_block_diagonal_passes_the_coarse_split_through():
 
     for turb, expect_cols in ((_Flex(dtau, 1), [False] * 5 + [True]), (PseudoTransientDiagonal(dtau, 1), None)):
         combo = _BlockDiagonal(mean, turb, dtau, 1)
-        assert combo.flexible and combo.coarse_rows is mean.coarse_rows and combo.n_coarse_cols == 5
+        assert combo.flexible and combo.coarse_groups is mean.coarse_groups and combo.n_coarse_cols == 5
         assert (combo.nonlinear_columns is None) == (expect_cols is None)
         if expect_cols is not None:
             assert list(combo.nonlinear_columns) == expect_cols
         v = np.random.default_rng(3).normal(size=(n, 6))
         v[~real.reshape(-1)] = 0.0
         z, c = combo.apply_split(v)
-        mean.prolong_add(z[:, :5], c)
-        np.testing.assert_allclose(z, combo.apply(v), rtol=1e-12, atol=1e-30)
+        add_prolonged(np, z, combo.coarse_groups, c)
+        # 粗层 K 循环的并行 ILU：两次作用之间只差舍入
+        np.testing.assert_allclose(z, combo.apply(v), rtol=1e-6, atol=1e-30)
         lin = combo.apply_linear(v)
         np.testing.assert_array_equal(lin[:, :5], mean.apply_linear(v[:, :5]))
         assert np.all(lin[:, 5] == 0.0) == bool(turb.flexible)

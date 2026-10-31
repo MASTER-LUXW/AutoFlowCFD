@@ -149,18 +149,18 @@ class _BlockDiagonal:
     """两个子系统预处理子的块对角组合（`PseudoTransientDiagonal` 接口）。
 
     部分灵活（`gmres.py` 模块文档）：整块非线性的列（块 ILU 档的多层 K 循环）标在 `nonlinear_columns`；平均流
-    块 Jacobi 叠加单元级粗校正时（`coarse/cell_coarse.py`），它的非线性部分只是粗层向量，经 `coarse_rows`
+    块 Jacobi 叠加粗校正时（`coarse/cell_coarse.py`），它的非线性部分只是粗层向量，经 `coarse_groups`
     交给 GMRES，平均流列本身不标为非线性。"""
 
-    __slots__ = ("mean", "turb", "dtau", "flexible", "nonlinear_columns", "coarse_rows", "n_coarse_cols",
+    __slots__ = ("mean", "turb", "dtau", "flexible", "nonlinear_columns", "coarse_groups", "n_coarse_cols",
                  "_mean_cols_nonlinear")
 
     def __init__(self, mean, turb, dtau, n_turb: int):
         self.mean, self.turb, self.dtau = mean, turb, dtau
         self.flexible = bool(mean.flexible or turb.flexible)
-        self.coarse_rows = getattr(mean, "coarse_rows", None)
-        self.n_coarse_cols = mean.n_coarse_cols if self.coarse_rows is not None else 0
-        self._mean_cols_nonlinear = bool(mean.flexible) and self.coarse_rows is None
+        self.coarse_groups = getattr(mean, "coarse_groups", None)
+        self.n_coarse_cols = mean.n_coarse_cols if self.coarse_groups is not None else 0
+        self._mean_cols_nonlinear = bool(mean.flexible) and self.coarse_groups is None
         turb_nl = bool(turb.flexible)
         # 只有一部分列整列非线性时 GMRES 只为那几列存预处理向量；两块整列同为非线性时整份存
         self.nonlinear_columns = (
@@ -185,7 +185,7 @@ class _BlockDiagonal:
         """线性部分的作用（整列非线性的列置零、平均流不含粗校正，由 GMRES 用存下来的量补上）。"""
         out = array_module(v).empty_like(v)
         vm = v[:, :N_MEAN_FLOW_VARS]
-        if self.coarse_rows is not None:
+        if self.coarse_groups is not None:
             out[:, :N_MEAN_FLOW_VARS] = self.mean.apply_linear(vm)
         else:
             out[:, :N_MEAN_FLOW_VARS] = 0.0 if self.mean.flexible else self.mean.apply(vm)

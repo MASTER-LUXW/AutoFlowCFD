@@ -44,7 +44,8 @@
   在那些列上的分量，`E` 是放回原位；cube_demo 粗网格 SA P2（6 列里 1 列非线性）灵活模式那一份从 3.85 GiB 降到
   0.64 GiB；
 * 线性预处理叠加性粗校正（`coarse/cell_coarse.py`）：粗层用 K 循环（非线性），它的输出落在延拓算子 `P` 的值域
-  里——`k_j` 是每单元 5 个数的粗层向量，`E` 就是 `P`。平均流列若因此整体存 `z_j`，同一算例那一份回到 3.85 GiB。
+  里——`k_j` 是粗层向量（P2 时每单元 4 或 6 个解点），`E` 就是 `P`。平均流列若因此整体存 `z_j`，同一算例那一份
+  回到 3.85 GiB（粗层向量只占约 0.9 GiB）。
 
 Arnoldi 关系里 `A` 作用的 `z_j` 与更新解用的是同一组值：非线性部分是存下来（可能舍入到单精度）的 `k_j`，线性
 部分是双精度的 `M_lin^{-1} v_j`。
@@ -112,6 +113,14 @@ class FlexibleSplit:
 
     def __init__(self, apply_split, apply_linear, expand_add):
         self.apply_split, self.apply_linear, self.expand_add = apply_split, apply_linear, expand_add
+
+
+def add_prolonged(xp, z, groups, c) -> None:
+    """原地 `z[行, :n_cc] += P c`（叠加性粗校正的延拓，`coarse/cell_coarse.py`）：`groups` 每组 `(rows, coarse, P)`，
+    `rows (n, m)` 为 `z` 的行号、`coarse (n, k)` 为紧凑粗层向量 `c (n_c, n_cc)` 的行号、`P (m, k)` 为延拓。"""
+    n_cc = c.shape[1]
+    for rows, coarse, prolong in groups:
+        z[rows, :n_cc] += xp.matmul(prolong, c[coarse])
 
 
 #: 复核点外推剩余迭代数用的回看窗口（迭代数）。
