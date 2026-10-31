@@ -104,3 +104,22 @@ def test_reused_factorization_still_solves_the_exact_system(cache_and_counter):
                                 flexible=cache.flexible)
     assert info == 0
     np.testing.assert_allclose(A @ x, b, atol=1e-8 * np.abs(b).max())
+
+
+def test_flattened_diagonal_is_the_only_copy_of_the_host_blocks():
+    """展平后块数组是扁平数组的视图，重复展平（每次重新分解）不再拼新的，值不变：块 ILU 档常驻的是对角块与逆两份。"""
+    from autoflowcfd.core.time_integration.implicit.blocks.block_ilu import flatten_cell_blocks
+    from autoflowcfd.core.time_integration.implicit.blocks.cell_blocks import CellBlockJacobian
+
+    rng = np.random.default_rng(1)
+    bp, bt = rng.random((2, 6, 6)).astype(np.float32), rng.random((3, 4, 4)).astype(np.float32)
+    is_prism = np.array([False, True, False, True, False])
+    jac = CellBlockJacobian.from_blocks(bp.copy(), bt.copy(), n_sps=6, n_var=1, cell_is_prism=is_prism,
+                                        n_real_prism=6, n_real_tet=4)
+    diag, off = flatten_cell_blocks(jac)
+    assert np.shares_memory(jac.blocks_prism, diag) and np.shares_memory(jac.blocks_tet, diag)
+    np.testing.assert_array_equal(jac.blocks_prism, bp)
+    np.testing.assert_array_equal(jac.blocks_tet, bt)
+    np.testing.assert_array_equal(diag[off[1]:off[1] + 36].reshape(6, 6), bp[0])
+    np.testing.assert_array_equal(diag[off[2]:off[2] + 16].reshape(4, 4), bt[1])
+    assert flatten_cell_blocks(jac)[0] is diag

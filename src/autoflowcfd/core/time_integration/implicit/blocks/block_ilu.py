@@ -264,17 +264,25 @@ def solve_block_ilu(inv, diag_off, struct: BlockCouplingStructure, x, y, n_sps: 
 
 def flatten_cell_blocks(jac):
     """`CellBlockJacobian` 的对角块 -> 主机上的扁平 float32 数组与逐单元偏移
-    `(diag_data, diag_off)`（块内行主序；块 ILU 与多层预处理共用）。"""
+    `(diag_data, diag_off)`（块内行主序；块 ILU 与多层预处理共用）。
+
+    扁平数组缓存在 `jac` 上、块在主机时块数组改成它的视图，整个装配周期只有这一份（重新分解不再展平）。此前每次
+    分解都拼一份新的、多层预处理一直持有，加上 `jac` 自己的块，块 ILU 档常驻三份对角块（预算 `block_budget.py` 只算
+    对角块与逆两份）：cube_demo 粗网格 SA P2 平均流多占 4.56 GiB。"""
     def host(a):
         return a.get() if hasattr(a, "get") else np.asarray(a)
-    n_cells = jac.prism_cells.size + jac.tet_cells.size
-    bp, bt = host(jac.blocks_prism), host(jac.blocks_tet)
+    n_prism = jac.prism_cells.size
+    bp, bt = jac.blocks_prism, jac.blocks_tet
     sp, st = bp.shape[1] * bp.shape[2], bt.shape[1] * bt.shape[2]
-    diag_off = np.empty(n_cells, dtype=np.int64)
-    diag_off[jac.prism_cells] = np.arange(jac.prism_cells.size) * sp
-    diag_off[jac.tet_cells] = jac.prism_cells.size * sp + np.arange(jac.tet_cells.size) * st
-    diag = np.concatenate([bp.reshape(-1), bt.reshape(-1)]).astype(np.float32)
-    return diag, diag_off
+    diag_off = np.empty(n_prism + jac.tet_cells.size, dtype=np.int64)
+    diag_off[jac.prism_cells] = np.arange(n_prism) * sp
+    diag_off[jac.tet_cells] = n_prism * sp + np.arange(jac.tet_cells.size) * st
+    if jac.flat_diag is None:
+        jac.flat_diag = np.concatenate([host(bp).reshape(-1), host(bt).reshape(-1)]).astype(np.float32)
+        if jac.xp is np:
+            jac.blocks_prism = jac.flat_diag[:n_prism * sp].reshape(bp.shape)
+            jac.blocks_tet = jac.flat_diag[n_prism * sp:].reshape(bt.shape)
+    return jac.flat_diag, diag_off
 
 
 class BlockILUPreconditioner(PseudoTransientDiagonal):

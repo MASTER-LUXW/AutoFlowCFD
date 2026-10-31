@@ -48,7 +48,7 @@ class CellBlockJacobian:
 
     __slots__ = ("n_sps", "n_var", "prism_cells", "tet_cells", "n_real_prism",
                  "n_real_tet", "blocks_prism", "blocks_tet", "n_residual_evals", "xp", "coupling",
-                 "cross_coupling")
+                 "cross_coupling", "flat_diag")
 
     def __init__(self, residual, u0_flat, r0_flat, scales: np.ndarray, *, n_sps: int,
                  cell_is_prism: np.ndarray, n_real_prism: int, n_real_tet: int,
@@ -60,6 +60,7 @@ class CellBlockJacobian:
         图里给出的跨 rank 耦合块（`self.cross_coupling`，列为 halo 单元的紧凑空间编号）。"""
         red = red if red is not None else LocalReductions()
         xp = self.xp = red.xp
+        self.flat_diag = None    # 块 ILU 档的扁平对角块（`block_ilu.flatten_cell_blocks`，首次用到时构造）
         u0 = xp.ascontiguousarray(u0_flat, dtype=xp.float64)
         r0 = xp.ascontiguousarray(r0_flat, dtype=xp.float64)
         n_var = u0.shape[1]
@@ -144,7 +145,7 @@ class CellBlockJacobian:
                 raise ValueError(f"{name} 形状 {tuple(blocks.shape)} 与期望 {expect} 不符")
             setattr(obj, name, xp.asarray(blocks, dtype=xp.float32))
         obj.n_residual_evals = 0
-        obj.coupling = obj.cross_coupling = None
+        obj.coupling = obj.cross_coupling = obj.flat_diag = None
         return obj
 
 
