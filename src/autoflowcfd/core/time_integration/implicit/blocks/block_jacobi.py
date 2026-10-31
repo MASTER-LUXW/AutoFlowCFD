@@ -197,6 +197,7 @@ class BlockJacobiCache:
 
             self.correction = CellCoarseCorrection(self.cell_is_prism, n_sps, n_real_prism, n_real_tet, weights_host,
                                                    global_coarse, self.red.xp)
+            self.shifted = True                  # 粗校正档从第一步起带对角位移（`precond_shift.py`）
         self.colors = np.asarray(colors, dtype=np.int64)
         if mode is None:
             self.disabled_reason = (

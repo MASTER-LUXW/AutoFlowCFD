@@ -87,6 +87,7 @@ def test_cache_assembles_coarse_blocks_and_cuts_newton_gmres(mode):
         assert info["gmres_info"] == 0 or not m.endswith(bb.COARSE_SUFFIX), (m, info["gmres_iters"])
         out[m] = (cache, info["gmres_iters"])
     cache = out[mode][0]
+    assert cache.shifted and not out[mode[:-3]][0].shifted       # 粗校正档从第一步起带对角位移，纯块 Jacobi 档不带
     assert isinstance(cache.preconditioner(dtau, 5), CoarseCorrectedPreconditioner)
     assert cache.flexible
     assert abs(cache.flexible_fraction - cache.correction.transfer.n_coarse_rows / real.sum()) < 1e-12
