@@ -25,22 +25,16 @@ CFL 4000 时块 Jacobi 的线性求解停滞、整步残差变大（该步被拒
 `J_cc` 与 `J_cy` 的单元对 5x5 约化由解析装配器在面核里流式算出、不存完整耦合块
 （`fr_residual/jacobian/coarse.py`），伪时间项在这里按当前 `dtau` 加。
 
-## 限制权重（`restriction_weights`）
+## 限制权重
 
-块 ILU 档多层预处理的 p 层与分布式全局粗校正从解点层限制时用同一组权重（`multilevel.py` 模块文档"p 层的限制
-权重"）。单元积分权重（解点求积权重 x det J，正性限制器的同一组 `W`：`R` 作用在残差上就是单元净通量，`A_c` 即以
-FR 迹为面状态的有限体积通量 Jacobian）在该单元全部非负时用它；有负权重时改用真实解点上的均匀权重（同样合计
-为单元体积，就是正性限制器给 Newton 残差范数的那一组 `norm_weights`，不另算一份）。P2 四面体顶点的积分权重是 -V/20（二次 Lagrange 顶点基函数的积分），P2 棱柱三角形顶点的
-是 0。2026-10-16 同一线性系统（CFL 2600）的对照：
+真实解点上的均匀权重：合计为单元体积，就是正性限制器给 Newton 残差范数的那一组 `norm_weights`（`w = V / n_real`），
+不另算一份；块 ILU 档多层预处理的 p 层与分布式全局粗校正从解点层限制时用同一组（`multilevel.py` 模块文档"p 层的
+限制权重"）。合计为单元体积而不是取 1：粗层 K 循环的内层 GMRES 在粗层残差的 2 范数里最小化，各单元的行须是同一
+种量（单元积分）。2026-10-24 第 300 步状态 CFL 1000：四面体行取 1 时 GMRES 29 次，按体积缩放后 24 次（块 Jacobi 42 次）。
 
-    权重                                全局线性残差（GMRES 次数）
-    全部单元积分权重                    0.827（64，停滞）
-    全部均匀（P^T）                     0.289（82，停滞）
-    棱柱积分权重 + 四面体均匀（本规则）  0.095（117，达到）
-
-负权重让 `R` 不再是正的平均，粗层方程在这些单元上与细层的守恒关系错位。均匀权重合计为单元体积而不是取 1：
-粗层 K 循环的内层 GMRES 在粗层残差的 2 范数里最小化，两类单元的行须同一量级（棱柱行是积分权重、量级为
-体积）。2026-10-24 第 300 步状态 CFL 1000：四面体行取 1 时 GMRES 29 次，按体积缩放后 24 次（块 Jacobi 42 次）。
+单元积分权重（解点求积权重 x det J）不用：P2 四面体顶点是 -V/20，负权重让 `R` 不再是正的平均；P2 棱柱三角形顶点是
+0。2026-10-31 同一线性系统（cube_demo 粗网格 P2 第 390 步状态，只平均流）对照棱柱积分权重 + 四面体均匀：CFL 2000
+GMRES 68 次对 74 次，CFL 8000 都用满 200 次（0.305 对 0.289），没有实质差别，留一条规则。
 
 ## 粗层近似逆与组合
 
@@ -68,39 +62,10 @@ from ..blocks.block_ilu import BlockCouplingStructure
 from ..blocks.preconditioner import PseudoTransientDiagonal
 
 
-def restriction_weights(quad_weights, uniform_weights):
-    """逐（单元, 槽位）的限制权重（模块文档"限制权重"）。
-
-    Args:
-        quad_weights: `(n_cells, n_sps)` 解点求积权重 x det J（零填充槽位的值不用）。
-        uniform_weights: `(n_cells, n_sps)` 真实解点上合计为单元体积的均匀权重、零填充槽位为 0（正性限制器的
-            `norm_weights`）；真实解点掩码即其正值处。
-
-    Raises:
-        ValueError: 有单元没有正的均匀权重（体积非正）
-    """
-    from autoflowcfd.core.utils.array_module import array_module
-
-    xp = array_module(quad_weights)
-    uniform = xp.asarray(uniform_weights, dtype=xp.float64)
-    real = uniform > 0.0
-    if not bool(xp.all(real.any(axis=1))):
-        raise ValueError("均匀权重（单元体积 / 真实解点数）必须为正")
-    w = xp.where(real, xp.asarray(quad_weights, dtype=xp.float64), 0.0)
-    negative = (w < 0.0).any(axis=1)
-    return xp.where(negative[:, None], uniform, w)
-
-
 def mean_coarse_available(n_real_prism: int, n_real_tet: int) -> bool:
     """平均流块 Jacobi 档能否叠加单元级粗校正：P>=1（每单元不止一个真实解点；P0 的块 Jacobi 本身就是单元级，
     有面邻居耦合块时走块 ILU）。单机与分布式都可用（模块文档"分布式"）。"""
     return max(int(n_real_prism), int(n_real_tet)) > 1
-
-
-def positivity_restriction_weights(positivity):
-    """限制权重（`restriction_weights`）：积分权重与均匀权重都取正性限制器的那一份（与状态同一数组模块）。平均流与
-    湍流块缓存共用（解点层相同）。"""
-    return restriction_weights(positivity.W, positivity.norm_weights)
 
 
 class CellCoarseTopology:

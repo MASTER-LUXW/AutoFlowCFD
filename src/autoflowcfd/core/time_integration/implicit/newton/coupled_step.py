@@ -61,7 +61,7 @@ from autoflowcfd.fr.native_padding import real_row_mask, real_sps_per_cell
 
 from ..blocks.block_budget import plan_block_memory
 from ..blocks.block_jacobi import BlockJacobiCache
-from ..coarse.cell_coarse import mean_coarse_available, positivity_restriction_weights
+from ..coarse.cell_coarse import mean_coarse_available
 from .forcing import EisenstatWalkerForcing
 from .globalization import ResidualNorm
 from .jfnk import step_newton_krylov
@@ -307,7 +307,7 @@ def _caches(solver, backend):
         common = dict(cell_is_prism=cell_is_prism, n_sps=backend.n_sps, plan=plan,
                       n_real_prism=n_real_prism, n_real_tet=n_real_tet, red=backend.red,
                       colors=backend.cell_colors(), global_coarse=backend.coarse_context(),
-                      coarse_weights=positivity_restriction_weights(backend.positivity) if high_order else None)
+                      coarse_weights=backend.positivity.norm_weights if high_order else None)
         if need_turb:
             solver._newton_turb_state = {
                 "block": BlockJacobiCache(n_var=n_turb, **common)}

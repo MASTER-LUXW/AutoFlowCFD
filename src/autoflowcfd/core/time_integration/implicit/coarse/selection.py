@@ -23,7 +23,7 @@ class CoarsePreconditionerFactory:
     __slots__ = ("high_order", "ctx", "row_weights", "_hierarchy", "_space")
 
     def __init__(self, high_order: bool, ctx: Optional[CoarseCommContext] = None, row_weights=None):
-        """`row_weights`：主机 `(n_cells, n_sps)` 限制权重（`cell_coarse.py::restriction_weights`），P>=1
+        """`row_weights`：主机 `(n_cells, n_sps)` 限制权重（`cell_coarse.py` 模块文档"限制权重"），P>=1
         （`high_order`）构造预处理时必须已给出（`make`）。"""
         self.high_order = bool(high_order)
         self.row_weights = row_weights if self.high_order else None

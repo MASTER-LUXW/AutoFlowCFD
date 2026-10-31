@@ -16,7 +16,6 @@ from autoflowcfd.core.fr_residual.jacobian.backend import select_rows
 from autoflowcfd.core.time_integration.implicit.blocks.block_ilu import BlockCouplingStructure
 from autoflowcfd.core.time_integration.implicit.blocks.cell_blocks import CellBlockJacobian
 from autoflowcfd.core.time_integration.implicit.coarse import CoarseCommContext, CoarsePreconditionerFactory
-from autoflowcfd.core.time_integration.implicit.coarse.cell_coarse import restriction_weights
 from autoflowcfd.core.time_integration.implicit.coarse.galerkin import galerkin_coarse_matrix
 from autoflowcfd.core.time_integration.positivity.limiter import build_positivity_limiter
 from autoflowcfd.fr.operators import generate_fr_operators
@@ -53,7 +52,7 @@ def _partitioned(dtau_value, with_global: bool, physical_weights: bool):
     nc, ns = mesh.n_cells, mesh.n_sps_per_cell
     if physical_weights:
         lim = build_positivity_limiter(mesh, generate_fr_operators(1), order=1)
-        weights = restriction_weights(np.asarray(lim.W), np.asarray(lim.norm_weights))
+        weights = np.asarray(lim.norm_weights)
     else:
         weights = np.random.default_rng(9).uniform(0.5, 2.0, (nc, ns))
     assert mesh.n_prism_cells == 0          # 紧凑空间 = 全局单元编号（全是四面体）

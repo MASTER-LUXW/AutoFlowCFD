@@ -155,7 +155,7 @@ class BlockJacobiCache:
         `global_coarse`（`coarse.CoarseCommContext`，分布式后端给出）：块 ILU 档在本 rank 的
         预处理之外再叠全局粗校正（`coarse/global_coarse.py`），装配器须同时给出跨 rank 耦合块。
 
-        `coarse_weights`：`(n_cells, n_sps)` 解点层的限制权重（`coarse/cell_coarse.py::restriction_weights`，与状态
+        `coarse_weights`：`(n_cells, n_sps)` 解点层的限制权重（`coarse/cell_coarse.py` 模块文档"限制权重"，与状态
         同一数组模块），单元级粗校正与块 ILU 档的多层 p 层 / 全局粗校正共用；P>=1 且档位用到它们（带 `+cc` 或块
         ILU 档）时必须给出。
         """

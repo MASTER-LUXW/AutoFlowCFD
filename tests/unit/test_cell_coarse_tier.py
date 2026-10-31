@@ -9,7 +9,7 @@ from autoflowcfd.core.time_integration.implicit.blocks import block_budget as bb
 from autoflowcfd.core.time_integration.implicit.blocks.block_jacobi import BlockJacobiCache
 from autoflowcfd.core.time_integration.implicit.blocks.coloring import greedy_cell_coloring
 from autoflowcfd.core.time_integration.implicit.coarse.cell_coarse import (
-    CoarseCorrectedPreconditioner, restriction_weights,
+    CoarseCorrectedPreconditioner,
 )
 from autoflowcfd.core.time_integration.implicit.newton.jfnk import step_newton_krylov
 from autoflowcfd.fr.native_padding import real_row_mask, real_sps_per_cell
@@ -52,7 +52,7 @@ def _case(order=2):
     from autoflowcfd.core.time_integration.positivity.limiter import build_positivity_limiter
 
     lim = build_positivity_limiter(mesh, ops, order=order)
-    w = restriction_weights(np.asarray(lim.W), np.asarray(lim.norm_weights))
+    w = np.asarray(lim.norm_weights)
 
     def assembler():
         return MeanFlowBlockAssembler(mesh=mesh, ops=ops, ghost_provider=provider, mu=MU, mach_ref=MACH_REF,
