@@ -63,7 +63,13 @@ def _prism_map(vertices: np.ndarray, rst: np.ndarray):
 
 
 def _prism_rst(vertices: np.ndarray, point: np.ndarray):
-    """Newton 反解棱柱参考坐标；不收敛（点远在单元外、映射在该点附近不可逆）时返回 None。"""
+    """Newton 反解棱柱参考坐标；不收敛（点远在单元外、映射在该点附近不可逆）时返回 None。
+
+    在单元的局部坐标里解（原点取顶点均值）：全局坐标里残差的舍入是 `eps |x|` 量级，判据按单元尺寸缩放，离原点远的小单元
+    上判据比舍入下限还严，点在单元内也判成不收敛（离原点 6 m、边长 2e-4 m 的棱柱 200 个内部点里 75 个被判在单元外）。"""
+    origin = vertices.mean(axis=0)
+    vertices = vertices - origin
+    point = point - origin
     rst = np.array([-1.0 / 3.0, -1.0 / 3.0, 0.0])           # 单元形心
     scale = np.linalg.norm(vertices.max(axis=0) - vertices.min(axis=0))
     for _ in range(_NEWTON_MAX_ITER):

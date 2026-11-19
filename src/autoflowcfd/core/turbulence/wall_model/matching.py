@@ -88,9 +88,18 @@ def _inside(prism: bool, xi: np.ndarray) -> np.ndarray:
 
 
 def _locate(order: int, prism: bool, X: np.ndarray, x: np.ndarray) -> np.ndarray:
-    """逐点 Newton 反解：X (n, n_native, 3) 为各点所在单元的解点坐标，x (n, 3) 目标物理点 -> 参考坐标 (n, 3)。"""
+    """逐点 Newton 反解：X (n, n_native, 3) 为各点所在单元的解点坐标，x (n, 3) 目标物理点 -> 参考坐标 (n, 3)。
+
+    在各单元自己的局部坐标里解（原点取解点均值）：全局坐标里 `sum_s phi_s X_s - x` 的舍入是 `eps |x|` 量级，而判据按单元
+    尺寸 `h` 缩放，离原点远的小单元上判据比舍入下限还严——2026-11 cube_demo 79 万单元 P2（贴壁单元边长约 2e-4 m、离原点
+    几米）在升阶时报"30 次未收敛（最大相对残差 1.159e-13）"，同一参考单元平移到 6 m 外、缩到 2e-4 m 时相对残差下限约
+    1e-11。局部坐标里舍入降到 `eps h`，判据不用放宽；目标点平移时的一次舍入（`eps |x|`）是坐标本身的表示误差，任何解法
+    都绕不开。"""
+    origin = X.mean(axis=1)
+    X = X - origin[:, None, :]
+    x = x - origin
     xi = np.tile(np.array([-1.0 / 3.0, -1.0 / 3.0, 0.0]) if prism else np.array([-0.5, -0.5, -0.5]), (len(x), 1))
-    scale = np.maximum(np.max(np.abs(X - X.mean(axis=1, keepdims=True)), axis=(1, 2)), 1e-300)
+    scale = np.maximum(np.max(np.abs(X), axis=(1, 2)), 1e-300)
     for _ in range(_NEWTON_MAX_ITER):
         phi, dphi = _nodal_basis(order, prism, xi)
         resid = np.einsum('ns,nsd->nd', phi, X) - x
