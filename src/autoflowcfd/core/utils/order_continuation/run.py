@@ -37,9 +37,15 @@ def run_order_continuation(solver: Any, max_iter: int, dt: float, tol: float,
         dt: 时间步长（隐式/显式稳态下被局部伪时间步覆盖）。
         tol: 目标阶数的相对收敛容差；低一阶放宽 10 倍（`phase_tol`）。
         checkpoint_callback: `callback(solver, iteration)`，每步调用（分布式下是集体操作，全部 rank 调用）。
-        phase_max_iter: 非最终阶段各自的步数上限；None 时取 `max_iter // len(orders)`。**目标阶数永远不受
-            它约束，吃掉剩余全部步数**（2026-09-05 修复：此前只有显式传值时才这样分配，默认路径上目标阶数
-            被和非最终阶段一样均分）。
+        phase_max_iter: 非最终阶段各自的步数上限；None 时按 `max_iter // len(orders)` 均分，**前面阶段提前
+            升阶省下的步数顺延给后面的非最终阶段**（第 k 个非最终阶段最多走到累计 `(k + 1) * 份额` 步）。
+            **目标阶数永远不受它约束，吃掉剩余全部步数**（2026-09-05 修复：此前只有显式传值时才这样分配，
+            默认路径上目标阶数被和非最终阶段一样均分）。
+
+            顺延（2026-11-19）：此前每个非最终阶段各自截在份额上，省下的步数只有目标阶数拿得到。cube_demo
+            79 万单元 SA P2、`--max-iter 240`：P0 第 37 步达标升阶、80 步份额剩 43 步作废，P1 仍只有 80 步，
+            第 80 步残差下降 61 倍（要求 100 倍）就被强制升到 P2；同一状态续算到第 88 步已是 91 倍。
+            显式给出的 `phase_max_iter` 仍是每个阶段各自的上限（使用者指定的就是这个数），不顺延。
         residual_drop_threshold: 非最终阶段提前升阶所需的残差下降倍数。
 
     Returns:
@@ -90,7 +96,11 @@ def run_order_continuation(solver: Any, max_iter: int, dt: float, tol: float,
                 solver._cfl_controller.reset()
 
             is_final_stage = target_p == original_order
-            effective_phase_max_iter = phase_max_iter if phase_max_iter is not None else max_iter // len(orders)
+            # 默认份额按累计顺延（文档 `phase_max_iter`）：本阶段最多走到累计 (k + 1) * 份额 步，减去前面阶段在本次
+            # 调用里已走的步数；resume 恢复出的第一个阶段（k = 0）另减去它在 checkpoint 之前已走的 `done` 步（下面）
+            stage_index = target_p - starting_order
+            effective_phase_max_iter = (phase_max_iter if phase_max_iter is not None
+                                        else (max_iter // len(orders)) * (stage_index + 1) - total_iter)
             # 非最终阶段的上限同样受总步数约束：`max_iter` 是本次调用的总步数（CLI `--max-iter`），2026-10-14 以前
             # `--phase-max-iter` 大于剩余步数时非最终阶段照跑满它——plate_demo `solve resume --max-iter 8
             # --phase-max-iter 100` 在 P1 跑了 30 步（被手动停下），目标阶数分到的剩余步数为负、一步不跑

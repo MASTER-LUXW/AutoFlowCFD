@@ -144,9 +144,8 @@ def resume(checkpoint_file: str, max_iter: int, backend: Optional[str],
         cfl_start, cfl_max, cfl_min: 自适应 CFL 的初始值/上限/下限（纯数值加速参数，不影响
             物理解，不从 checkpoint 恢复——每次 resume 由本次命令行重新指定，
             方便根据上一段收敛表现调整）。单机与分布式续算都生效。
-        phase_max_iter: Order Continuation 非最终阶段最大步数上限，None 时取
-            max_iter // len(orders) 作为这个数字的默认值——不论默认还是
-            显式值，目标阶数都吃掉剩余全部步数，见同名 CLI 选项帮助文本
+        phase_max_iter: Order Continuation 非最终阶段最大步数上限，None 时均分并顺延，目标阶数
+            吃掉剩余全部步数，见同名 CLI 选项帮助文本
         residual_drop_threshold: Order Continuation 单阶段提前升阶所需的残差下降倍数
         dt: 时间步长覆盖（None 时沿用 checkpoint 记录的值，见 core/utils/checkpoint_time.py::resume_time_step）
         tol: 相对收敛容差

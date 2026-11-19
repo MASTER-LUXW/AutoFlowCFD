@@ -7,7 +7,8 @@
 
 PHASE_MAX_ITER_HELP = (
     "Order Continuation（目标阶数 >= 1 时触发）非最终阶段（P0/P1/...，不含目标阶数）各自的最大迭代步数；"
-    "不传时取总步数按阶段数均分的值。目标阶数不受它约束，吃掉剩余的全部步数（满足 --residual-drop-threshold "
+    "不传时取总步数按阶段数均分的值，前面阶段提前升阶省下的步数顺延给后面的阶段（显式给出时每阶段各自截在这个数、"
+    "不顺延）。目标阶数不受它约束，吃掉剩余的全部步数（满足 --residual-drop-threshold "
     "的非最终阶段可提前升阶）。四个后端（CPU / 单 GPU / CPU MPI / 多 GPU）是同一个循环")
 
 RESIDUAL_DROP_THRESHOLD_HELP = (

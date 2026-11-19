@@ -287,7 +287,7 @@ class ConfigLoader:
             'artificial_viscosity_enabled': '问题单元人工粘性（熵残差判据，P1 起有效）',
             'artificial_viscosity_alpha': '人工粘性强度标定常数',
             'wall_treatment': 'RANS 近壁处理: auto（平衡壁面模型）/ resolved（要求第一层 y+~1）',
-            'phase_max_iter': 'Order Continuation 非最终阶段步数上限（null：按阶段数均分，目标阶数吃满剩余步数）',
+            'phase_max_iter': 'Order Continuation 非最终阶段步数上限（null：均分、前面阶段省下的步数顺延，目标阶数吃满剩余步数）',
             'residual_drop_threshold': 'Order Continuation 非最终阶段提前升阶所需的残差下降倍数',
             'max_iter': '最大迭代步数' if steady else '物理时间步数（total_time 为 null 时生效）',
             'time_scheme': '时间格式: ' + ', '.join(sch.value for sch in schemes),

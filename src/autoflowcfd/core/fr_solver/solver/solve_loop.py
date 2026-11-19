@@ -205,8 +205,8 @@ class SolveLoopMixin:
                 签名为 callback(solver, iteration_number)，每步迭代后调用。
                 用于在求解过程中定期保存状态到磁盘。
             phase_max_iter: 仅 Order Continuation（`uses_order_continuation` 为真时）生效，
-                非最终阶段（P0/P1/...）各自的最大迭代步数上限，None 时保留
-                旧行为（`max_iter // len(orders)` 按阶段数均分）——见
+                非最终阶段（P0/P1/...）各自的最大迭代步数上限，None 时均分并
+                顺延（前面阶段省下的步数留给后面的阶段）——见
                 `order_continuation.run_order_continuation` 同名参数文档。
             residual_drop_threshold: 仅 Order Continuation 生效，单阶段
                 判定"可以提前升阶"的残差下降倍数，默认 1e2（降 2 个数量级），

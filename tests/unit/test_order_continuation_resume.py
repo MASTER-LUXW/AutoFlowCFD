@@ -302,6 +302,37 @@ class TestPhaseMaxIterDefaultGivesFinalStageRemainingBudget:
         assert result.converged is False
 
 
+class TestDefaultShareCarriesOverToLaterPhases:
+    """默认份额顺延（2026-11-19）：前面的非最终阶段提前升阶省下的步数留给后面的非最终阶段，而不是只有目标阶数
+    拿得到。cube_demo 79 万单元 `--max-iter 240`：P0 37 步升阶，P1 仍只有 80 步，在下降 61 倍（要求 100 倍）时被
+    强制升到 P2。显式 `phase_max_iter` 仍各自截断。"""
+
+    @staticmethod
+    def _run(**kw):
+        # P0：20 步不降、第 21 步降 100 倍 -> 第 21 步升阶；之后残差恒定，P1 只能靠步数上限结束
+        solver = _fake_solver_with_residual_sequence(0, 2, False, [1000.0] * 20 + [10.0])
+        inner = solver.step
+        steps = {}
+
+        def _count(dt):
+            steps[solver.current_order] = steps.get(solver.current_order, 0) + 1
+            return inner(dt)
+        solver.step = _count
+        with patch("autoflowcfd.fr.operators.generate_fr_operators", side_effect=_fake_generate_ops):
+            result = run_order_continuation(solver, max_iter=90, dt=1e-3, tol=1e-6, **kw)
+        return result, steps
+
+    def test_saved_steps_go_to_the_next_non_final_phase(self):
+        result, steps = self._run()
+        # 份额 30：P0 用 21 步，P1 可走到累计 60 步即 39 步，目标阶数拿剩下的 30 步
+        assert steps == {0: 21, 1: 39, 2: 30}
+        assert result.iterations == 90
+
+    def test_explicit_phase_max_iter_is_still_per_phase(self):
+        _, steps = self._run(phase_max_iter=30)
+        assert steps == {0: 21, 1: 30, 2: 39}
+
+
 class TestPerPhaseCflReset:
     def test_every_phase_starts_from_the_controller_initial_value(self):
         """换阶时残差的跳变是延拓误差、不是解在恶化：每阶第一步都从控制器初值起步。复位在四个后端共用的循环里

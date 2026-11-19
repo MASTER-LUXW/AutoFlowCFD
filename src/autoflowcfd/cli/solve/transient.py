@@ -91,7 +91,7 @@ def transient(input_file: str, backend: str, order: int, time_method: str,
         turbulence_model: 湍流模型 (推荐 DDES 或 LES)
         max_iter: 最大迭代次数
         phase_max_iter: Order Continuation(--order>=1 时触发)非最终阶段各自的
-            最大迭代步数上限，None 时按阶段数均分（目标阶数总是吃掉剩余步数）
+            最大迭代步数上限，None 时均分并顺延（目标阶数总是吃掉剩余步数）
         residual_drop_threshold: Order Continuation 单阶段提前升阶所需的残差
             下降倍数，默认100
         dt: 时间步长

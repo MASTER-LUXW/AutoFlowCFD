@@ -91,13 +91,10 @@ class SolverConfig:
             `mu_molecular` 键，都改这一个字段。
         phase_max_iter: Order Continuation（`order>=1` 时触发）非最终
             阶段（P0/P1/...，不含目标阶数）各自的最大迭代步数上限。
-            None（默认）时保留旧行为——`max_iter // len(orders)` 按阶段
-            数机械均分，目标阶数与非最终阶段拿到同一份额，与目标阶数
-            本身是否已经收敛毫无关系。传具体值后非最终阶段各自最多跑
-            这么多步，**目标阶数改为吃掉这次求解剩余的全部步数**，不再
-            随阶段数被稀释——见 `core/utils/order_continuation/::
-            run_order_continuation` 同名参数文档（2026-09-01，用户直接
-            指出"不想机械地按 max_iter // len(orders) 判断"）。CLI
+            None（默认）时按 `max_iter // len(orders)` 均分、前面阶段
+            省下的步数顺延给后面的阶段；目标阶数总是吃掉剩余全部步数。
+            规则只在 `core/utils/order_continuation/run.py::
+            run_order_continuation` 同名参数文档里。CLI
             `--phase-max-iter` 选项、或本 YAML 配置的 `phase_max_iter`
             键，都改这一个字段。
         residual_drop_threshold: 同上，仅 Order Continuation 生效，单个
@@ -123,7 +120,7 @@ class SolverConfig:
     artificial_viscosity_enabled: bool = False  # 问题单元人工粘性（熵残差判据），与 CLI --artificial-viscosity 对应
     artificial_viscosity_alpha: float = 1.0  # 人工粘性强度标定常数，与 CLI --av-alpha 对应
     wall_treatment: str = DEFAULT_WALL_TREATMENT  # RANS 近壁处理（resolved | auto），与 CLI --wall-treatment 对应
-    phase_max_iter: Optional[int] = None  # Order Continuation 非最终阶段最大步数上限，None=旧行为(按阶段数均分)
+    phase_max_iter: Optional[int] = None  # Order Continuation 非最终阶段最大步数上限，None=均分并顺延
     residual_drop_threshold: float = 1e2  # Order Continuation 单阶段提前升阶所需的残差下降倍数
 
     #: 本类允许的最低目标阶数（瞬态覆盖为 1），见 `order_continuation/policy.py`

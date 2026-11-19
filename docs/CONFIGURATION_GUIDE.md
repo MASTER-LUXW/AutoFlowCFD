@@ -76,7 +76,7 @@ vel_inf: 40.0
 | `artificial_viscosity_enabled` | `false` | `--artificial-viscosity` | 问题单元人工粘性（熵残差判据，P1 起有效） |
 | `artificial_viscosity_alpha` | `1.0` | `--av-alpha` | 人工粘性强度标定常数 |
 | `wall_treatment` | `auto` | `--wall-treatment` | RANS 近壁处理：`auto`（平衡壁面模型，第一层 y+ 从 1 到对数层都可用）/ `resolved`（要求 y+~1） |
-| `phase_max_iter` | `null` | `--phase-max-iter` | Order Continuation 非最终阶段的步数上限；`null` = 按阶段数均分，目标阶数吃满剩余步数 |
+| `phase_max_iter` | `null` | `--phase-max-iter` | Order Continuation 非最终阶段的步数上限；`null` = 按阶段数均分、前面阶段提前升阶省下的步数顺延给后面的阶段，目标阶数吃满剩余步数 |
 | `residual_drop_threshold` | `100.0` | `--residual-drop-threshold` | 非最终阶段提前升阶所需的残差下降倍数 |
 
 ### 稳态字段（mode: steady）
