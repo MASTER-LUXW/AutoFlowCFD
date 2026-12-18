@@ -152,3 +152,55 @@ def test_residual_norm_is_rms_over_real_dofs_and_matches_across_backends():
     assert mask.sum() < mask.size                    # 网格含四面体，确有填充槽位被排除
     assert gpu.step(1e-6) == pytest.approx(r_cpu, rel=1e-11)
     assert dist.step(1e-6) == pytest.approx(r_cpu, rel=1e-11)
+
+
+def _fake_explicit(h):
+    """只有子步机制的替身：每个子步取 min(剩余, h)。"""
+    from types import SimpleNamespace
+
+    s = SimpleNamespace(time_accurate=True, fixed_cfl_number=0.03, time_integrator=SimpleNamespace(current_time=0.0))
+
+    def step(remaining):
+        s._ta_h = min(remaining, h)
+        return 1.0
+    s.step = step
+    return s
+
+
+@pytest.fixture
+def log_records():
+    from loguru import logger
+
+    records = []
+    hid = logger.add(lambda m: records.append((m.record["level"].name, m.record["message"])), level="INFO")
+    yield records
+    logger.remove(hid)
+
+
+def test_first_physical_step_reports_the_substep_count_and_warns_when_explicit_is_hopeless(log_records):
+    """子步数由最小单元的显式稳定条件决定、与 --dt 无关，物理步监控行要等整步结束（2026-12-18：cube_demo 79 万单元
+    P2 DDES，h = 5.6e-9 s、每个物理步 1791 个子步、约 19 小时没有任何输出）。第一个子步之后报告，达到
+    SUBSTEP_WARNING 告警并指向 dual-time；只报告一次。"""
+    from autoflowcfd.core.time_integration.time_accurate import SUBSTEP_WARNING
+
+    s = _fake_explicit(1e-3)
+    advance(s, 2.0)
+    advance(s, 2.0)
+    reports = [(lvl, msg) for lvl, msg in log_records if "显式子步长" in msg]
+    assert len(reports) == 1 and s.last_substeps == 2000 >= SUBSTEP_WARNING
+    assert reports[0][0] == "WARNING" and "约需 2000 个子步" in reports[0][1] and "dual-time" in reports[0][1]
+
+
+def test_few_substeps_are_reported_as_info(log_records):
+    advance(_fake_explicit(0.1), 0.4)
+    reports = [(lvl, msg) for lvl, msg in log_records if "显式子步长" in msg]
+    assert len(reports) == 1 and reports[0][0] == "INFO" and "约需 4 个子步" in reports[0][1]
+
+
+def test_long_physical_steps_report_progress(log_records, monkeypatch):
+    from autoflowcfd.core.time_integration import time_accurate
+
+    monkeypatch.setattr(time_accurate, "PROGRESS_INTERVAL_S", 0.0)
+    advance(_fake_explicit(0.25), 1.0)
+    progress = [msg for _, msg in log_records if "物理步内第" in msg]
+    assert len(progress) == 4 and "100.00%" in progress[-1]

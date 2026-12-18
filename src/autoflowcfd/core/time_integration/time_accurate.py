@@ -24,9 +24,21 @@
 
 此前瞬态命令默认 rk3 走的是稳态的局部时间步、忽略 `--dt`，结果不是时间精确解；全域时间步只在验证算例里
 靠替换求解器方法实现。
+
+## 子步数报告（2026-12-18）
+
+子步长由全场最小单元上的显式稳定条件决定，与 `--dt` 无关，而物理步的监控行要等整个物理步结束才打印。
+cube_demo 79 万单元 P2 DDES、`--dt 1e-5`：h = 5.6e-9 s（最小的是离物面约 2.3 cm、体积 2.9e-8 m^3 的
+四面体，声速主导，粘性限制宽 300 倍），每个物理步 1791 个子步，8 线程每个子步约 38 s，一个物理步约 19 小时；
+用户在服务器上看到的是"开始求解循环"之后长时间没有任何输出。所以第一个物理步的第一个子步之后报告 h、子步数
+与估计耗时，子步数达到 `SUBSTEP_WARNING` 时告警并指向 dual-time；一个物理步内每 `PROGRESS_INTERVAL_S` 报一次
+进度。
 """
 
 import math
+import time
+
+from loguru import logger
 
 from autoflowcfd.core.time_integration.base import TimeIntegrationScheme, scheme_from_name
 from autoflowcfd.core.utils.array_module import array_module
@@ -40,6 +52,54 @@ _ARRIVAL_TOL = 1e-12
 
 #: 一个物理步内子步数的上限：超过说明显式稳定步长与物理步长差了六个数量级（网格或 CFL 设置有误）
 _MAX_SUBSTEPS = 1_000_000
+
+#: 第一个物理步的子步数达到它时告警（模块文档"子步数报告"）
+SUBSTEP_WARNING = 1000
+
+#: 一个物理步内两次进度报告的最短间隔（秒）
+PROGRESS_INTERVAL_S = 600.0
+
+
+def _duration(seconds: float) -> str:
+    return f"{seconds / 3600:.1f} 小时" if seconds >= 3600 else f"{seconds:.0f} s"
+
+
+class _SubstepProgress:
+    """时间精确推进的子步数与进度报告（模块文档"子步数报告"），只在 root rank 打印。做成类而不是闭包（在整个
+    物理步期间存活，项目规范）。"""
+
+    __slots__ = ("solver", "dt", "t0", "last", "report")
+
+    def __init__(self, solver, dt: float):
+        from autoflowcfd.core.mpi import is_root
+
+        self.solver, self.dt = solver, dt
+        self.t0 = self.last = time.perf_counter()
+        self.report = is_root()
+
+    def after_substep(self, n: int, remaining: float) -> None:
+        if not self.report:
+            return
+        now = time.perf_counter()
+        if n == 1 and not getattr(self.solver, "_ta_substeps_reported", False):
+            self.solver._ta_substeps_reported = True
+            h = float(self.solver._ta_h)
+            n_est = self.dt / h
+            per = now - self.t0
+            msg = (f"[时间精确] 显式子步长 h = {h:.3e} s（全场显式稳定步长的最小值，CFL "
+                   f"{getattr(self.solver, 'fixed_cfl_number', None)}）：每个物理步 dt = {self.dt:.3e} s 约需 "
+                   f"{n_est:.0f} 个子步，首个子步 {per:.1f} s，估计每个物理步 {_duration(n_est * per)}")
+            if n_est >= SUBSTEP_WARNING:
+                logger.warning(
+                    msg + "。子步数由网格最小单元上的显式稳定条件（声速 + 对流、粘性）决定，与 --dt 无关；这套网格上"
+                    "显式时间精确推进不可行，改用 --time-method dual-time（每个物理步若干个隐式 Newton 步，步长不受"
+                    "显式稳定条件限制）")
+            else:
+                logger.info(msg)
+        if now - self.last >= PROGRESS_INTERVAL_S:
+            self.last = now
+            logger.info(f"[时间精确] 物理步内第 {n} 个子步，已推进本步的 {100 * (1 - remaining / self.dt):.2f}%，"
+                        f"已用 {_duration(now - self.t0)}")
 
 
 def configure_time_stepping(solver, time_scheme, *, time_accurate: bool = False, adaptive_cfl: bool = True,
@@ -117,6 +177,7 @@ def advance(solver, dt: float) -> float:
     if not dt > 0.0:
         raise ValueError(f"时间精确推进需要正的物理步长，收到 {dt}")
     remaining, res, n = dt, None, 0
+    progress = _SubstepProgress(solver, dt)
     while remaining > _ARRIVAL_TOL * dt:
         if n >= _MAX_SUBSTEPS:
             raise RuntimeError(f"一个物理步 dt={dt:g} 需要超过 {_MAX_SUBSTEPS} 个显式子步，检查网格或 CFL")
@@ -129,6 +190,7 @@ def advance(solver, dt: float) -> float:
             raise RuntimeError("时间精确子步没有经过局部步长函数（后端未接入 uniform_time_step）")
         remaining -= solver._ta_h
         n += 1
+        progress.after_substep(n, remaining)
         if res is not None and not math.isfinite(res):
             break
     solver.last_substeps = n
